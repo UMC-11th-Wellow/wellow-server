@@ -13,6 +13,7 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
+    auto_incremental_review: false # PR마다 한 번만 리뷰하고, 이후 수정 커밋에는 달지 않습니다.
     base_branches: [main, develop]
   path_filters:
     - '!pnpm-lock.yaml'
