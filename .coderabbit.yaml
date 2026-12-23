@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# AI 코드 리뷰(CodeRabbit) 설정. 리뷰는 참고용이고 승인은 사람이 합니다.
+language: ko-KR
+reviews:
+  profile: chill
+  auto_approvals:
+    enabled: false # AI 승인이 "승인 1명"을 대신하지 않게 합니다.
+  high_level_summary_in_walkthrough: true # PR 본문은 건드리지 않고 댓글에만 요약합니다.
+  sequence_diagrams: false
+  suggested_labels: false
+  suggested_reviewers: false
+  in_progress_fortune: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches: [main, develop]
+  path_filters:
+    - '!pnpm-lock.yaml'
+    - '!drizzle/meta/**'
+  path_instructions:
+    - path: 'src/**/*.ts'
+      instructions: 사용자 데이터 쿼리에 userId 조건이 있는지, 로그나 오류 메시지에 개인정보와 비밀값이 섞이지 않는지 먼저 봅니다.
+    - path: 'drizzle/**/*.sql'
+      instructions: 이미 배포한 서버가 이 변경 뒤에도 동작하는지, 데이터가 지워지지 않는지 봅니다.
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - AGENTS.md
+      - CONTRIBUTING.md
+      - docs/CONVENTIONS.md
