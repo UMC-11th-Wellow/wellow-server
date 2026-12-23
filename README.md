@@ -15,7 +15,7 @@ pnpm dev
 ```
 
 - 상태 확인: http://localhost:3000/v1/health
-- API 문서: http://localhost:3000/docs
+- API 문서: http://localhost:3000/docs (`.env`에 `DEV_TOOLS=true`일 때)
 
 ## 명령어
 

@@ -4,7 +4,7 @@ const DB = { DB_HOST: 'localhost', DB_NAME: 'wellow', DB_USER: 'wellow', DB_PASS
 
 describe('parseEnv', () => {
   it('기본값을 채운다', () => {
-    expect(parseEnv(DB)).toEqual({ ...DB, NODE_ENV: 'development', PORT: 3000, DB_PORT: 5432, DB_SSL: false });
+    expect(parseEnv(DB)).toEqual({ ...DB, PORT: 3000, DEV_TOOLS: false, DB_PORT: 5432, DB_SSL: false });
   });
 
   it('DB_SSL을 켜면 서버와 마이그레이션이 암호화해서 연결한다', () => {

@@ -89,7 +89,17 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 { "error": { "code": "NOT_FOUND", "message": "찾을 수 없어요.", "requestId": "..." } }
 ```
 
+| 상태 | 기본 `code` | 언제 |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | 요청이 스키마와 다름. `details`에 틀린 위치가 들어갑니다 |
+| 401 / 403 / 404 | `UNAUTHORIZED` / `FORBIDDEN` / `NOT_FOUND` | 로그인 필요 / 권한 없음 / 없음 |
+| 409 | `CONFLICT` | 지금 상태에서는 할 수 없음 |
+| 413 / 429 | `PAYLOAD_TOO_LARGE` / `RATE_LIMITED` | 너무 큼 / 너무 잦음 |
+| 500 / 503 | `INTERNAL_ERROR` / `SERVICE_UNAVAILABLE` | 예상 못 한 오류 / 잠시 이용할 수 없음 |
+
 - 앱에 알려야 하는 실패는 `throw new AppError(409, 'ROUTINE_LIMIT_REACHED', '루틴은 10개까지 만들 수 있어요.')`처럼 던집니다.
+- 컨트롤러에서 오류 응답을 직접 만들지 않습니다. 던지면 공통 필터가 형식을 맞추고 로그를 남깁니다.
+- 모든 요청에는 `requestId`가 붙습니다. 응답 헤더 `X-Request-Id`, 오류 본문, 서버 로그의 값이 같아 문의가 오면 그 값으로 찾습니다.
 - 앱은 `code`로 판단합니다. `message`는 바꿔도 되지만 배포한 `code`는 바꾸지 않습니다.
 - `message`는 사용자가 읽을 수 있는 해요체로 쓰고, SQL이나 내부 정보를 넣지 않습니다.
 - 다른 사용자의 데이터를 요청하면 403이 아니라 404로 답합니다. 데이터가 있는지도 알려 주지 않기 위해서입니다.
@@ -117,6 +127,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 ## 9. 환경 변수와 외부 서비스
 
 - 환경 변수는 `src/config/env.ts`에서만 읽습니다. 새 변수는 `EnvSchema`와 `.env.example`에 함께 추가합니다.
+- `DEV_TOOLS=true`는 API 문서(`/docs`)를 열고 `localhost` 웹 화면의 호출을 허용합니다. 개발용이며 운영 서버에서는 켜지 않습니다.
 - LLM, 음성, 푸시, 결제 같은 외부 서비스는 인터페이스 하나에 실제 구현과 가짜 구현을 둡니다.
 - 유료 API의 실제 구현은 `PROVIDERS=real`과 `ALLOW_PAID_APIS=1`이 둘 다 있을 때만 씁니다.
 

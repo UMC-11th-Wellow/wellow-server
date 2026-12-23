@@ -4,8 +4,8 @@ import { z } from 'zod';
 const port = z.coerce.number().int().min(1).max(65535);
 
 const EnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: port.default(3000),
+  DEV_TOOLS: z.stringbool().default(false),
   DB_HOST: z.string().min(1),
   DB_PORT: port.default(5432),
   DB_NAME: z.string().min(1),

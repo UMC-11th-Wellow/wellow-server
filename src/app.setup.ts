@@ -1,10 +1,14 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { AppError, ErrorFilter } from './common/errors.js';
+import type { ApiResponseSchemaHost } from '@nestjs/swagger';
+import { z } from 'zod';
+import { AppError, assignRequestId, ErrorFilter, ErrorResponseSchema } from './common/errors.js';
 
 /** 실제 실행(main.ts)과 테스트가 같은 설정을 쓰도록 한곳에 둡니다. */
-export function setupApp(app: INestApplication, options: { docs: boolean }): void {
+export function setupApp(app: NestExpressApplication, options: { devTools: boolean }): void {
+  app.disable('x-powered-by');
+  app.use(assignRequestId);
   app.setGlobalPrefix('v1');
   app.enableShutdownHooks();
   app.useGlobalFilters(new ErrorFilter());
@@ -22,7 +26,18 @@ export function setupApp(app: INestApplication, options: { docs: boolean }): voi
         ),
     }),
   );
-  if (!options.docs) return;
-  const config = new DocumentBuilder().setTitle('Wellow API').setVersion('1').addBearerAuth().build();
+  if (!options.devTools) return;
+  // Windows에서는 앱 화면을 Chrome으로 보므로, 내 컴퓨터에서 띄운 화면만 서버를 부를 수 있게 합니다.
+  app.enableCors({ origin: /^http:\/\/localhost:\d+$/ });
+  const config = new DocumentBuilder()
+    .setTitle('Wellow API')
+    .setVersion('1')
+    .addBearerAuth()
+    .addGlobalResponse({
+      status: 'default',
+      description: '오류. 앱은 code로 구분합니다.',
+      schema: z.toJSONSchema(ErrorResponseSchema, { target: 'openapi-3.0' }) as ApiResponseSchemaHost['schema'],
+    })
+    .build();
   SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, config));
 }
