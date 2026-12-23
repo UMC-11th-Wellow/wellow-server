@@ -90,6 +90,7 @@ describe('앱 공통 설정', () => {
         'access-control-allow-origin'
       ];
     expect(await origin('http://localhost:5123')).toBe('http://localhost:5123');
+    expect(await origin('http://localhost')).toBe('http://localhost');
     expect(await origin('http://localhost.evil.com')).toBeUndefined();
   });
 });

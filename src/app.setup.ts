@@ -28,7 +28,7 @@ export function setupApp(app: NestExpressApplication, options: { devTools: boole
   );
   if (!options.devTools) return;
   // Windows에서는 앱 화면을 Chrome으로 보므로, 내 컴퓨터에서 띄운 화면만 서버를 부를 수 있게 합니다.
-  app.enableCors({ origin: /^http:\/\/localhost:\d+$/ });
+  app.enableCors({ origin: /^http:\/\/localhost(:\d+)?$/ });
   const config = new DocumentBuilder()
     .setTitle('Wellow API')
     .setVersion('1')

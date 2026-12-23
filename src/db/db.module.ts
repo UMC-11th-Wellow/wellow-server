@@ -10,7 +10,13 @@ export const DB = Symbol('DB');
 
 export function connect() {
   const db = drizzle({
-    connection: { ...dbCredentials(loadEnv()), connectionTimeoutMillis: 3000 },
+    connection: {
+      ...dbCredentials(loadEnv()),
+      connectionTimeoutMillis: 3_000,
+      // DB가 응답을 멈춰도 요청이 끝없이 기다리지 않게, 서버(query)와 DB(statement) 양쪽에서 끊습니다.
+      query_timeout: 10_000,
+      statement_timeout: 10_000,
+    },
     schema,
     // 코드의 createdAt을 DB의 created_at으로 바꿔 줍니다.
     casing: 'snake_case',
