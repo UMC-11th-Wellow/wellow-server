@@ -1,10 +1,16 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 
+const port = z.coerce.number().int().min(1).max(65535);
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  PORT: port.default(3000),
+  DB_HOST: z.string().min(1),
+  DB_PORT: port.default(5432),
+  DB_NAME: z.string().min(1),
+  DB_USER: z.string().min(1),
+  DB_PASSWORD: z.string().min(1),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -21,4 +27,9 @@ export function parseEnv(source: NodeJS.ProcessEnv): Env {
 export function loadEnv(): Env {
   if (existsSync('.env')) process.loadEnvFile('.env');
   return parseEnv(process.env);
+}
+
+/** 서버와 drizzle-kit이 같은 DB 접속 정보를 쓰게 합니다. */
+export function dbCredentials(env: Env) {
+  return { host: env.DB_HOST, port: env.DB_PORT, database: env.DB_NAME, user: env.DB_USER, password: env.DB_PASSWORD };
 }

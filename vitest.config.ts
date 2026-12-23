@@ -7,6 +7,6 @@ export default defineConfig({
     // 설치 직후 첫 실행은 느려서 기본 5초로는 부족합니다.
     testTimeout: 20_000,
     hookTimeout: 30_000,
-    env: { DATABASE_URL: 'postgres://wellow:change-me@localhost:15432/wellow' },
+    env: { DB_HOST: 'localhost', DB_NAME: 'wellow', DB_USER: 'wellow', DB_PASSWORD: 'change-me' },
   },
 });

@@ -1,9 +1,10 @@
 import { defineConfig } from 'drizzle-kit';
-import { loadEnv } from './src/config/env.js';
+import { dbCredentials, loadEnv } from './src/config/env.js';
 
 export default defineConfig({
   dialect: 'postgresql',
   schema: './src/db/schema.ts',
   out: './drizzle',
-  dbCredentials: { url: loadEnv().DATABASE_URL },
+  casing: 'snake_case',
+  dbCredentials: { ...dbCredentials(loadEnv()), ssl: false },
 });

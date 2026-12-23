@@ -1,15 +1,15 @@
 import { parseEnv } from './env.js';
 
-const DATABASE_URL = 'postgres://wellow:change-me@localhost:15432/wellow';
+const DB = { DB_HOST: 'localhost', DB_NAME: 'wellow', DB_USER: 'wellow', DB_PASSWORD: 'change-me' };
 
 describe('parseEnv', () => {
-  it('비어 있는 값은 기본값으로 채운다', () => {
-    expect(parseEnv({ DATABASE_URL })).toEqual({ NODE_ENV: 'development', PORT: 3000, DATABASE_URL });
+  it('기본값을 채운다', () => {
+    expect(parseEnv(DB)).toEqual({ ...DB, NODE_ENV: 'development', PORT: 3000, DB_PORT: 5432 });
   });
 
-  it('틀린 키 이름만 알리고 값은 알리지 않는다', () => {
-    const parse = () => parseEnv({ PORT: 'abc', DATABASE_URL: 'mysql://secret@localhost' });
-    expect(parse).toThrow('PORT, DATABASE_URL');
-    expect(parse).not.toThrow(/secret/);
+  it('틀린 키 이름만 알리고 값은 드러내지 않는다', () => {
+    const parse = () => parseEnv({ ...DB, PORT: 'abc', DB_PORT: 'secret', DB_PASSWORD: '' });
+    expect(parse).toThrow('PORT, DB_PORT, DB_PASSWORD');
+    expect(parse).not.toThrow('secret');
   });
 });

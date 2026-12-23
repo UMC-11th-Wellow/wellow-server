@@ -45,7 +45,7 @@ src/routines/
 | 변수·함수 | camelCase | `findRoutine` |
 | 클래스·타입 | PascalCase | `RoutinesService` |
 | zod 스키마 | PascalCase + `Schema` | `CreateRoutineSchema` |
-| 환경 변수·주입 토큰·오류 코드 | UPPER_SNAKE_CASE | `DATABASE_URL`, `DB`, `NOT_FOUND` |
+| 환경 변수·주입 토큰·오류 코드 | UPPER_SNAKE_CASE | `DB_HOST`, `DB`, `NOT_FOUND` |
 | DB 테이블·컬럼 | snake_case, 테이블은 복수형 | `routines.created_at` |
 | API 경로 | 소문자 복수 명사, 단어는 `-`로 연결 | `/v1/routine-logs` |
 | JSON 필드 | camelCase | `createdAt` |
@@ -97,7 +97,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 
 ## 7. 데이터베이스
 
-1. `src/db/schema.ts`를 고칩니다.
+1. `src/db/schema.ts`를 고칩니다. `createdAt`처럼 쓰면 DB에는 `created_at`으로 만들어집니다.
 2. `pnpm db:generate`로 SQL을 만들고 직접 읽어 봅니다.
 3. `pnpm db:migrate`로 적용합니다.
 
