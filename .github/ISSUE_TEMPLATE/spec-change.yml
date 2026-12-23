@@ -1,0 +1,38 @@
+name: 명세 변경
+description: API·DB 구조나 서비스 정책을 바꾸자는 제안입니다.
+title: "[명세] "
+labels: ["spec"]
+body:
+  - type: textarea
+    id: change
+    attributes:
+      label: 바꾸려는 내용
+      description: 지금과 바꾼 뒤를 비교해서 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: 이유
+    validations:
+      required: true
+  - type: dropdown
+    id: compat
+    attributes:
+      label: 이미 배포한 앱과의 호환
+      options:
+        - "호환됨 (추가만 함)"
+        - "호환 안 됨 (나눠서 배포해야 함)"
+        - "모름 (검토 필요)"
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: 기획 확인이 필요한 부분
+      description: 어떤 결정을 받아야 하는지 적어 주세요. 없으면 비워 둡니다.
+  - type: textarea
+    id: references
+    attributes:
+      label: 참고 자료
+      description: (선택) 관련 링크, 화면 캡처, 논의 기록

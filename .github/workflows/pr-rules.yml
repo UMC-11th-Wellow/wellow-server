@@ -1,0 +1,57 @@
+name: pr-rules
+
+# 브랜치 이름과 PR 제목이 CONTRIBUTING.md 규칙을 따르는지 확인합니다.
+on:
+  pull_request:
+    branches: [main, develop]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-rules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # 제목과 브랜치 이름은 PR을 연 사람이 정하는 값이라 스크립트에 직접 넣지 않고 환경 변수로 넘깁니다.
+    env:
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      HEAD_REF: ${{ github.head_ref }}
+      BASE_REF: ${{ github.base_ref }}
+    steps:
+      - name: 브랜치 이름과 PR 제목
+        run: |
+          types='feat|fix|refactor|perf|test|docs|build|ci|chore|revert'
+          name='[0-9]+-[a-z0-9]+(-[a-z0-9]+)*'
+          commit_re="^(${types})(\([a-z0-9-]+\))?: [^[:space:]].*$"
+          release_re='^release: v[0-9]+\.[0-9]+\.[0-9]+$'
+
+          failed=0
+          fail() { echo "::error::$1"; failed=1; }
+
+          if [[ "$BASE_REF" == develop ]]; then
+            # main → develop은 핫픽스를 되돌려 넣을 때 씁니다.
+            [[ "$HEAD_REF" == main || "$HEAD_REF" =~ ^(${types})/${name}$ ]] ||
+              fail "브랜치 이름은 type/이슈번호-영문-이름 형식이어야 합니다. 예: feat/12-routine-create (지금: ${HEAD_REF})"
+            [[ "$PR_TITLE" =~ $commit_re ]] ||
+              fail "PR 제목은 '<type>: <한글 요약>' 형식이어야 합니다. type: ${types//|/, }"
+          else
+            [[ "$HEAD_REF" == develop || "$HEAD_REF" =~ ^hotfix/${name}$ ]] ||
+              fail "main으로는 develop이나 hotfix/이슈번호-영문-이름 브랜치만 PR할 수 있습니다. (지금: ${HEAD_REF})"
+            [[ "$PR_TITLE" =~ $release_re ]] ||
+              fail "main으로 가는 PR 제목은 'release: vX.Y.Z' 형식이어야 합니다."
+          fi
+          exit "$failed"
+
+      - if: github.base_ref == 'main'
+        uses: actions/checkout@v7
+      - name: 릴리즈 버전이 package.json과 같은지
+        if: github.base_ref == 'main'
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          [[ "$PR_TITLE" == "release: v${version}" ]] ||
+            { echo "::error::PR 제목과 package.json의 version(${version})이 다릅니다."; exit 1; }

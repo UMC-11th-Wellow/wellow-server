@@ -1,0 +1,48 @@
+name: 작업
+description: 설정, 리팩터링, 테스트, 문서 같은 개발 작업입니다.
+title: "[작업] "
+labels: ["task"]
+body:
+  - type: textarea
+    id: why
+    attributes:
+      label: 왜 필요한가요
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 종류
+      description: 브랜치와 커밋의 type으로 씁니다.
+      options:
+        - "refactor: 구조 개선"
+        - "perf: 성능 개선"
+        - "test: 테스트"
+        - "build: 의존성·빌드·Docker"
+        - "ci: GitHub Actions"
+        - "docs: 문서"
+        - "chore: 그 밖의 설정·정리"
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: 작업할 내용
+      description: 할 일을 잘게 나눠 적어 주세요.
+      placeholder: |
+        - [ ]
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 완료 기준과 확인 방법
+      description: 어떤 명령이나 결과로 끝났다고 판단하나요?
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: 참고 자료
+      description: (선택) 관련 링크, 화면 캡처, 논의 기록

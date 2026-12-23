@@ -1,0 +1,58 @@
+name: 기능
+description: 새 기능을 만들거나 동작을 바꿉니다.
+title: "[기능] "
+labels: ["feature"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 해결할 문제
+      description: 누구의 어떤 불편을 해결하나요? 쉬운 말로 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 원하는 동작
+      description: 무엇을 하면 어떻게 되는지 순서대로 적어 주세요.
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: 관련 기능 ID·정책
+      placeholder: "예: F-09, POL-07"
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 완료 기준
+      description: 끝났다고 판단할 수 있는 조건을 적어 주세요.
+      placeholder: |
+        - [ ] 무료 사용자가 하루 두 번째 통화를 시작하면 거절된다
+        - [ ] 위 동작을 확인하는 테스트가 있다
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: 작업할 내용
+      description: 할 일을 잘게 나눠 적어 주세요. 작업을 맡은 사람이 채워도 됩니다.
+      placeholder: |
+        - [ ] 요청·응답 스키마
+        - [ ] 서비스 로직과 쿼리(userId 조건)
+        - [ ] 정상·검증 실패·권한 없음·다른 사용자 접근 테스트
+  - type: checkboxes
+    id: impact
+    attributes:
+      label: 영향 범위
+      options:
+        - label: "API 요청·응답이 바뀝니다"
+        - label: "DB 구조가 바뀝니다"
+        - label: "앱(wellow-app)도 바꿔야 합니다"
+        - label: "개인정보·동의·삭제 규칙에 영향이 있습니다"
+        - label: "외부 서비스 비용이 늘어납니다"
+  - type: textarea
+    id: references
+    attributes:
+      label: 참고 자료
+      description: (선택) 관련 링크, 화면 캡처, 논의 기록

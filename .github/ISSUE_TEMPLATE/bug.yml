@@ -1,0 +1,58 @@
+name: 버그
+description: 재현할 수 있는 문제를 알려 주세요.
+title: "[버그] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        토큰, 키, 이메일, 대화 내용은 **지우고** 붙여 주세요. 보안 취약점은 이슈로 쓰지 말고 새 이슈 화면의 "보안 취약점 제보"를 눌러 주세요.
+  - type: textarea
+    id: summary
+    attributes:
+      label: 무슨 문제인가요
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 방법
+      description: 문제를 다시 일으키는 가장 짧은 순서를 적어 주세요.
+      placeholder: |
+        1. POST /v1/...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대한 동작
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 실제 동작
+      description: 오류 code와 requestId가 있으면 함께 적어 주세요.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 실행 환경
+      placeholder: "로컬 / 개발 서버 / 운영, 커밋 또는 버전"
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 우선순위
+      options:
+        - "P0: 장애·보안·결제·개인정보 문제 (바로 처리)"
+        - "P1: 주요 기능이 막힘"
+        - "P2: 불편하지만 우회 가능"
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: 참고 자료
+      description: (선택) 관련 링크, 화면 캡처, 논의 기록
