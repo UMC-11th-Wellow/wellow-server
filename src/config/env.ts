@@ -1,0 +1,24 @@
+import { existsSync } from 'node:fs';
+import { z } from 'zod';
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+
+/** 값이 틀리면 어떤 키가 틀렸는지만 알리고 시작을 멈춥니다. 비밀값이 섞일 수 있어 값은 적지 않습니다. */
+export function parseEnv(source: NodeJS.ProcessEnv): Env {
+  const result = EnvSchema.safeParse(source);
+  if (result.success) return result.data;
+  const keys = [...new Set(result.error.issues.map((issue) => issue.path.join('.')))];
+  throw new Error(`환경 변수를 확인해 주세요: ${keys.join(', ')} (.env.example 참고)`);
+}
+
+/** 환경 변수는 여기서만 읽습니다. `.env`가 있으면 읽고, 이미 있는 환경 변수는 덮어쓰지 않습니다. */
+export function loadEnv(): Env {
+  if (existsSync('.env')) process.loadEnvFile('.env');
+  return parseEnv(process.env);
+}
