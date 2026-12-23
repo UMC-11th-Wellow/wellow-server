@@ -11,6 +11,7 @@ const EnvSchema = z.object({
   DB_NAME: z.string().min(1),
   DB_USER: z.string().min(1),
   DB_PASSWORD: z.string().min(1),
+  DB_SSL: z.stringbool().default(false),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -31,5 +32,12 @@ export function loadEnv(): Env {
 
 /** 서버와 drizzle-kit이 같은 DB 접속 정보를 쓰게 합니다. */
 export function dbCredentials(env: Env) {
-  return { host: env.DB_HOST, port: env.DB_PORT, database: env.DB_NAME, user: env.DB_USER, password: env.DB_PASSWORD };
+  return {
+    host: env.DB_HOST,
+    port: env.DB_PORT,
+    database: env.DB_NAME,
+    user: env.DB_USER,
+    password: env.DB_PASSWORD,
+    ssl: env.DB_SSL,
+  };
 }

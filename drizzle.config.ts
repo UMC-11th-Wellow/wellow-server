@@ -6,5 +6,5 @@ export default defineConfig({
   schema: './src/db/schema.ts',
   out: './drizzle',
   casing: 'snake_case',
-  dbCredentials: { ...dbCredentials(loadEnv()), ssl: false },
+  dbCredentials: dbCredentials(loadEnv()),
 });
