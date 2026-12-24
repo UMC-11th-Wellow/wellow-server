@@ -4,7 +4,7 @@ name: pr-assign
 # 새로 들어온 사람도 자동으로 포함됩니다.
 on:
   pull_request:
-    types: [opened, synchronize]
+    types: [opened]
 
 permissions:
   issues: read
