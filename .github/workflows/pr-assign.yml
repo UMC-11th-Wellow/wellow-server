@@ -1,22 +1,31 @@
 name: pr-assign
 
-# PR을 열면 저장소에 참여하는 사람 모두를 담당자(Assignees)로 지정합니다. 새로 들어온 사람도 자동으로 포함됩니다.
+# PR을 열면 담당자(Assignees)에는 올린 사람을, 리뷰어(Reviewers)에는 나머지 팀원을 모두 넣습니다.
+# 새로 들어온 사람도 자동으로 포함됩니다.
 on:
   pull_request:
-    types: [opened]
+    types: [opened, synchronize]
 
 permissions:
+  issues: read
   pull-requests: write
 
 jobs:
   assign:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      AUTHOR: ${{ github.event.pull_request.user.login }}
+      # 코드 리뷰를 하지 않는 사람(기획). 여러 명이면 띄어쓰기로 나눕니다.
+      NOT_REVIEWERS: aeongiing
     steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
+      - name: 담당자
         run: |
-          # GitHub은 담당자를 10명까지 받습니다.
-          gh api "repos/$GITHUB_REPOSITORY/assignees" --jq '{assignees: [.[].login][:10]}' |
-            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/assignees" --input - --jq '[.assignees[].login] | join(", ")'
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/assignees" -f "assignees[]=$AUTHOR" --jq '[.assignees[].login] | join(", ")'
+      - name: 리뷰어
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/assignees" \
+            --jq '{reviewers: ([.[].login] - [env.AUTHOR] - (env.NOT_REVIEWERS | split(" ")))}' |
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/requested_reviewers" --input - --jq '[.requested_reviewers[].login] | join(", ")'
