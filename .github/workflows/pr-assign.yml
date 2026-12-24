@@ -1,0 +1,22 @@
+name: pr-assign
+
+# PR을 열면 저장소에 참여하는 사람 모두를 담당자(Assignees)로 지정합니다. 새로 들어온 사람도 자동으로 포함됩니다.
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  assign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # GitHub은 담당자를 10명까지 받습니다.
+          gh api "repos/$GITHUB_REPOSITORY/assignees" --jq '{assignees: [.[].login][:10]}' |
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/assignees" --input - --jq '[.assignees[].login] | join(", ")'
