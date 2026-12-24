@@ -58,7 +58,7 @@ src/routines/
 - 서식은 Prettier가 정합니다. **(자동)**
 - `any`, `!`(null 아님 단언), `==`, `console`은 쓰지 않습니다. **(자동)**
 - Promise는 `await`하거나 `void`로 의도를 밝힙니다. **(자동)**
-- 타입만 가져올 때는 `import type`을 씁니다. **(자동)**
+- 타입만 가져올 때는 `import type`을 씁니다. 생성자로 주입받는 클래스는 실행할 때 필요하므로 `import`로 가져옵니다.
 - 상대 경로 import에는 `.js`를 붙입니다: `import { DB } from '../db/db.module.js'` **(자동)**
 - `enum` 대신 `z.enum`이나 문자열 유니온을 씁니다.
 - 주석에는 코드만 봐서는 알 수 없는 이유를 적습니다.
