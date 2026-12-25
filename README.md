@@ -1,6 +1,6 @@
 # wellow-server
 
-AI 음성 루틴 메이트 iPhone 앱 **웰로우(Wellow)** 의 서버입니다. NestJS 12, TypeScript, PostgreSQL 16, Drizzle ORM을 씁니다.
+AI 음성 루틴 메이트 앱 **웰로우(Wellow)** 의 서버입니다. NestJS 12, TypeScript, PostgreSQL 16, Drizzle ORM을 씁니다.
 
 ## 시작하기
 
