@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
+import { successOf } from '../common/response.js';
 import { HealthService } from './health.service.js';
 
 const HealthSchema = z.object({ status: z.literal('ok') });
@@ -12,7 +13,7 @@ export class HealthController {
 
   @Get()
   @ApiOperation({ summary: '서버와 DB가 살아 있는지 확인' })
-  @ApiOkResponse({ standardSchema: HealthSchema })
+  @ApiOkResponse({ standardSchema: successOf(HealthSchema) })
   async check(): Promise<z.infer<typeof HealthSchema>> {
     await this.health.checkDb();
     return { status: 'ok' };

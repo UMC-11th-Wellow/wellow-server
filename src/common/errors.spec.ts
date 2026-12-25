@@ -1,9 +1,9 @@
-import { ConflictException, HttpStatus, Logger } from '@nestjs/common';
+import { ConflictException, HttpException, Logger } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
 import { AppError, ErrorFilter } from './errors.js';
 
 function handle(exception: unknown, headersSent = false) {
-  const sent = { status: 0, body: {} as { error: Record<string, unknown> } };
+  const sent = { status: 0, body: {} as Record<string, unknown> };
   const response = {
     headersSent,
     locals: { requestId: 'req-1' },
@@ -21,32 +21,47 @@ function handle(exception: unknown, headersSent = false) {
 
 describe('ErrorFilter', () => {
   const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-  beforeEach(() => warn.mockClear());
-
-  it('AppError의 코드와 세부 내용을 그대로 보낸다', () => {
-    const { status, body } = handle(
-      new AppError(HttpStatus.CONFLICT, 'ROUTINE_LIMIT', '더 만들 수 없어요.', { max: 5 }),
-    );
-    expect(status).toBe(409);
-    expect(body.error).toMatchObject({ code: 'ROUTINE_LIMIT', message: '더 만들 수 없어요.', details: { max: 5 } });
+  const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  beforeEach(() => {
+    warn.mockClear();
+    log.mockClear();
   });
 
-  it('Nest 기본 오류는 상태에 맞는 코드로 바꾼다', () => {
-    expect(handle(new ConflictException()).body.error).toMatchObject({ code: 'CONFLICT' });
+  it('AppError는 정의해 둔 상태, 코드, 문구와 세부 내용을 보낸다', () => {
+    const { status, body } = handle(new AppError('CONFLICT', { max: 5 }));
+    expect(status).toBe(409);
+    expect(body).toEqual({
+      isSuccess: false,
+      code: 'CONFLICT',
+      message: '지금 상태에서는 할 수 없어요.',
+      result: { max: 5 },
+    });
+  });
+
+  it('Nest 기본 오류는 상태에 맞는 코드로 바꾸고, 원래 문구는 보내지 않는다', () => {
+    expect(handle(new ConflictException('secret')).body).toEqual({
+      isSuccess: false,
+      code: 'CONFLICT',
+      message: '지금 상태에서는 할 수 없어요.',
+      result: null,
+    });
+  });
+
+  it('코드를 정하지 않은 상태는 상태를 그대로 두고 공통 코드를 붙인다', () => {
+    expect(handle(new HttpException('', 415))).toMatchObject({ status: 415, body: { code: 'REQUEST_FAILED' } });
+    expect(handle(new HttpException('', 502))).toMatchObject({ status: 502, body: { code: 'INTERNAL_ERROR' } });
   });
 
   it('예상 못 한 오류의 내용은 응답과 로그에 남기지 않는다', () => {
-    const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const { status, body } = handle(new Error('insert into users values (secret)'));
     expect(status).toBe(500);
     expect(JSON.stringify([body, log.mock.calls])).not.toContain('secret');
     expect(log).toHaveBeenCalledOnce();
   });
 
-  it('요청이 잘못된 오류도 응답의 requestId로 로그에서 찾을 수 있다', () => {
-    const { body } = handle(new AppError(409, 'ROUTINE_LIMIT', '더 만들 수 없어요.', { note: 'secret' }));
-    expect(body.error).toMatchObject({ requestId: 'req-1' });
-    expect(warn).toHaveBeenCalledExactlyOnceWith('req-1 GET /v1/routines 409 ROUTINE_LIMIT');
+  it('요청이 잘못된 오류도 requestId로 로그에서 찾을 수 있고, 세부 내용은 로그에 남기지 않는다', () => {
+    handle(new AppError('CONFLICT', { note: 'secret' }));
+    expect(warn).toHaveBeenCalledExactlyOnceWith('req-1 GET /v1/routines 409 CONFLICT');
   });
 
   it('응답을 보내던 중에 난 오류면 다시 쓰지 않고 연결을 끊는다', () => {

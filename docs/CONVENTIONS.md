@@ -16,7 +16,7 @@
 src/
   main.ts           서버 시작
   app.module.ts     모듈 모음
-  app.setup.ts      공통 설정(경로 앞부분 /v1, 오류 형식, 요청 검증, API 문서)
+  app.setup.ts      공통 설정(경로 앞부분 /v1, 응답 형식, 요청 검증, API 문서)
   config/env.ts     환경 변수
   common/           여러 기능이 함께 쓰는 코드
   db/schema.ts      DB 테이블
@@ -70,12 +70,20 @@ src/routines/
 ```ts
 @Post()
 @ApiOperation({ summary: '루틴 만들기' })
-@ApiCreatedResponse({ standardSchema: RoutineSchema })
+@ApiCreatedResponse({ standardSchema: successOf(RoutineSchema) })
 create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Routine> {
   return this.routines.create(body);
 }
 ```
 
+성공과 실패는 필드가 같습니다. 성공이면 컨트롤러가 돌려준 값이 `result`에 담깁니다.
+
+```json
+{ "isSuccess": true, "code": "OK", "message": "요청에 성공했어요.", "result": { "id": "..." } }
+```
+
+- 컨트롤러는 `result`에 들어갈 값만 돌려줍니다. 나머지는 `src/common/response.ts`가 붙입니다. 문서에 적는 스키마는 `successOf()`로 감쌉니다.
+- 돌려줄 내용이 없으면 `result`는 `null`입니다. 본문이 없는 204는 쓰지 않습니다.
 - `/docs`가 앱과의 약속입니다. API 문서를 따로 만들지 않습니다.
 - 이미 배포한 API에는 추가만 합니다. 필드를 지우거나 이름·의미를 바꿔야 하면 나눠서 배포합니다.
 - DB 행을 그대로 돌려주지 않고 필요한 필드만 골라 내보냅니다.
@@ -83,23 +91,19 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 
 ## 6. 오류
 
-모든 오류는 한 가지 형식입니다. `src/common/errors.ts`가 만듭니다.
+오류도 성공과 같은 필드로 답합니다. `src/common/errors.ts`가 만듭니다.
 
 ```json
-{ "error": { "code": "NOT_FOUND", "message": "찾을 수 없어요.", "requestId": "..." } }
+{ "isSuccess": false, "code": "NOT_FOUND", "message": "찾을 수 없어요.", "result": null }
 ```
 
-| 상태 | 기본 `code` | 언제 |
-|---|---|---|
-| 400 | `VALIDATION_ERROR` | 요청이 스키마와 다름. `details`에 틀린 위치가 들어갑니다 |
-| 401 / 403 / 404 | `UNAUTHORIZED` / `FORBIDDEN` / `NOT_FOUND` | 로그인 필요 / 권한 없음 / 없음 |
-| 409 | `CONFLICT` | 지금 상태에서는 할 수 없음 |
-| 413 / 429 | `PAYLOAD_TOO_LARGE` / `RATE_LIMITED` | 너무 큼 / 너무 잦음 |
-| 500 / 503 | `INTERNAL_ERROR` / `SERVICE_UNAVAILABLE` | 예상 못 한 오류 / 잠시 이용할 수 없음 |
-
-- 앱에 알려야 하는 실패는 `throw new AppError(409, 'ROUTINE_LIMIT_REACHED', '루틴은 10개까지 만들 수 있어요.')`처럼 던집니다.
+- 오류의 상태, `code`, `message`는 모두 `src/common/error-codes.ts` 한 파일에 정의합니다. 던지는 곳에서 직접 적지 않습니다.
+- 앱에 알려야 하는 실패는 정의한 이름으로 던집니다: `throw new AppError('NOT_FOUND')`. 없는 이름을 쓰면 타입 검사에서 걸립니다. **(자동)**
+- 새 오류가 필요하면 그 파일에 한 줄을 더합니다: `ROUTINE_LIMIT_REACHED: { status: 409, message: '루틴은 10개까지 만들 수 있어요.' }`
+- 앱이 더 알아야 할 내용은 두 번째 값으로 넘기면 `result`에 들어갑니다. 요청이 스키마와 다르면(`VALIDATION_ERROR`) 틀린 위치가 들어갑니다.
+- HTTP 상태 코드도 그대로 씁니다. 실패를 200으로 보내지 않습니다.
 - 컨트롤러에서 오류 응답을 직접 만들지 않습니다. 던지면 공통 필터가 형식을 맞추고 로그를 남깁니다.
-- 모든 요청에는 `requestId`가 붙습니다. 응답 헤더 `X-Request-Id`, 오류 본문, 서버 로그의 값이 같아 문의가 오면 그 값으로 찾습니다.
+- 모든 요청에는 `requestId`가 붙습니다. 응답 헤더 `X-Request-Id`와 서버 로그의 값이 같아 문의가 오면 그 값으로 찾습니다.
 - 앱은 `code`로 판단합니다. `message`는 바꿔도 되지만 배포한 `code`는 바꾸지 않습니다.
 - `message`는 사용자가 읽을 수 있는 해요체로 쓰고, SQL이나 내부 정보를 넣지 않습니다.
 - 다른 사용자의 데이터를 요청하면 403이 아니라 404로 답합니다. 데이터가 있는지도 알려 주지 않기 위해서입니다.

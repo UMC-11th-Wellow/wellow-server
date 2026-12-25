@@ -33,7 +33,7 @@ body:
     id: actual
     attributes:
       label: 실제 동작
-      description: 오류 code와 requestId가 있으면 함께 적어 주세요.
+      description: 오류 code와 응답 헤더의 X-Request-Id가 있으면 함께 적어 주세요.
     validations:
       required: true
   - type: input

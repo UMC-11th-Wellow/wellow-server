@@ -3,42 +3,28 @@ import { Catch, HttpException, Logger } from '@nestjs/common';
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
+import { CODE_BY_STATUS, ERRORS } from './error-codes.js';
+import type { ErrorCode } from './error-codes.js';
 
 /** 모든 오류 응답의 모양. API 문서(`/docs`)에도 이대로 나옵니다. */
 export const ErrorResponseSchema = z.object({
-  error: z.object({
-    code: z.string(),
-    message: z.string(),
-    details: z.unknown().optional(),
-    requestId: z.string(),
-  }),
+  isSuccess: z.literal(false),
+  code: z.enum(Object.keys(ERRORS) as ErrorCode[]),
+  message: z.string(),
+  result: z.unknown(),
 });
 
-/** 앱에 알려야 하는 실패. 앱은 message가 아니라 code로 분기합니다. */
+/** 앱에 알려야 하는 실패. 상태와 문구는 `error-codes.ts`에서 가져옵니다. */
 export class AppError extends HttpException {
   constructor(
-    status: number,
-    readonly code: string,
-    message: string,
-    readonly details?: unknown,
+    readonly code: ErrorCode,
+    readonly result: unknown = null,
   ) {
-    super(message, status);
+    super(ERRORS[code].message, ERRORS[code].status);
   }
 }
 
-/** Nest가 직접 만드는 오류(없는 경로, 깨진 JSON 등)에 붙일 코드와 문구 */
-const DEFAULTS: Record<number, [code: string, message: string]> = {
-  400: ['VALIDATION_ERROR', '요청 형식이 올바르지 않아요.'],
-  401: ['UNAUTHORIZED', '로그인이 필요해요.'],
-  403: ['FORBIDDEN', '권한이 없어요.'],
-  404: ['NOT_FOUND', '찾을 수 없어요.'],
-  409: ['CONFLICT', '지금 상태에서는 할 수 없어요.'],
-  413: ['PAYLOAD_TOO_LARGE', '보낸 내용이 너무 커요.'],
-  429: ['RATE_LIMITED', '잠시 뒤에 다시 시도해 주세요.'],
-  503: ['SERVICE_UNAVAILABLE', '지금은 이용할 수 없어요. 잠시 뒤에 다시 시도해 주세요.'],
-};
-
-/** 요청마다 번호를 붙입니다. 응답 헤더, 오류 응답, 로그에 같은 번호가 남아 문의가 오면 찾을 수 있습니다. */
+/** 요청마다 번호를 붙입니다. 응답 헤더와 로그에 같은 번호가 남아 문의가 오면 찾을 수 있습니다. */
 export function assignRequestId(_request: Request, response: Response, next: NextFunction): void {
   const requestId = randomUUID();
   response.locals.requestId = requestId;
@@ -46,7 +32,7 @@ export function assignRequestId(_request: Request, response: Response, next: Nex
   next();
 }
 
-/** 모든 오류를 `{ error: { code, message, details?, requestId } }` 하나의 형식으로 바꿉니다. */
+/** 모든 오류를 `{ isSuccess: false, code, message, result }` 하나의 형식으로 바꿉니다. */
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
   private readonly logger = new Logger('Error');
@@ -56,12 +42,13 @@ export class ErrorFilter implements ExceptionFilter {
     const request = http.getRequest<Request>();
     const response = http.getResponse<Response>();
     const requestId = String(response.locals.requestId);
-    const error = this.toAppError(exception);
-    const status = error.getStatus();
+    const status = exception instanceof HttpException ? exception.getStatus() : 500;
+    const code = exception instanceof AppError ? exception.code : codeOf(status);
+    const result = exception instanceof AppError ? exception.result : null;
 
     // 주소의 ? 뒤에는 개인정보가 있을 수 있어 남기지 않습니다.
     const [path] = request.originalUrl.split('?');
-    const line = `${requestId} ${request.method} ${path} ${status} ${error.code}`;
+    const line = `${requestId} ${request.method} ${path} ${status} ${code}`;
     if (status >= 500) this.logger.error(`${line}\n${describeError(exception)}`);
     else this.logger.warn(line);
 
@@ -70,19 +57,12 @@ export class ErrorFilter implements ExceptionFilter {
       response.destroy();
       return;
     }
-    response.status(status).json({
-      error: { code: error.code, message: error.message, details: error.details, requestId },
-    });
+    response.status(status).json({ isSuccess: false, code, message: ERRORS[code].message, result });
   }
+}
 
-  private toAppError(exception: unknown): AppError {
-    if (exception instanceof AppError) return exception;
-    const status = exception instanceof HttpException ? exception.getStatus() : 500;
-    const fallback: [string, string] =
-      status >= 500 ? ['INTERNAL_ERROR', '서버에 문제가 생겼어요.'] : ['REQUEST_FAILED', '요청을 처리할 수 없어요.'];
-    const [code, message] = DEFAULTS[status] ?? fallback;
-    return new AppError(status, code, message);
-  }
+function codeOf(status: number): ErrorCode {
+  return CODE_BY_STATUS[status] ?? (status >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_FAILED');
 }
 
 /** 오류 메시지에는 SQL 값이나 토큰이 섞일 수 있어 이름, DB 오류 코드, 코드 위치만 남깁니다. */
