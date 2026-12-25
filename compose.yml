@@ -1,0 +1,21 @@
+# 로컬 개발용 PostgreSQL. 값은 .env에서 읽습니다. 운영 설정이 아닙니다.
+#   켜기: docker compose up -d --wait    끄기: docker compose down
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${DB_USER:?.env에 DB_USER 필요}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env에 DB_PASSWORD 필요}
+      POSTGRES_DB: ${DB_NAME:?.env에 DB_NAME 필요}
+    ports:
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

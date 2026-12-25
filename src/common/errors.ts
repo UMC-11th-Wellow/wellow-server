@@ -1,0 +1,77 @@
+import { randomUUID } from 'node:crypto';
+import { Catch, HttpException, Logger } from '@nestjs/common';
+import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
+import type { NextFunction, Request, Response } from 'express';
+import { z } from 'zod';
+import { CODE_BY_STATUS, ERRORS } from './error-codes.js';
+import type { ErrorCode } from './error-codes.js';
+
+/** 모든 오류 응답의 모양. API 문서(`/docs`)에도 이대로 나옵니다. */
+export const ErrorResponseSchema = z.object({
+  isSuccess: z.literal(false),
+  code: z.enum(Object.keys(ERRORS) as ErrorCode[]),
+  message: z.string(),
+  result: z.unknown(),
+});
+
+/** 앱에 알려야 하는 실패. 상태와 문구는 `error-codes.ts`에서 가져옵니다. */
+export class AppError extends HttpException {
+  constructor(
+    readonly code: ErrorCode,
+    readonly result: unknown = null,
+  ) {
+    super(ERRORS[code].message, ERRORS[code].status);
+  }
+}
+
+/** 요청마다 번호를 붙입니다. 응답 헤더와 로그에 같은 번호가 남아 문의가 오면 찾을 수 있습니다. */
+export function assignRequestId(_request: Request, response: Response, next: NextFunction): void {
+  const requestId = randomUUID();
+  response.locals.requestId = requestId;
+  response.setHeader('X-Request-Id', requestId);
+  next();
+}
+
+/** 모든 오류를 `{ isSuccess: false, code, message, result }` 하나의 형식으로 바꿉니다. */
+@Catch()
+export class ErrorFilter implements ExceptionFilter {
+  private readonly logger = new Logger('Error');
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const http = host.switchToHttp();
+    const request = http.getRequest<Request>();
+    const response = http.getResponse<Response>();
+    const requestId = String(response.locals.requestId);
+    const status = exception instanceof HttpException ? exception.getStatus() : 500;
+    const code = exception instanceof AppError ? exception.code : codeOf(status);
+    const result = exception instanceof AppError ? exception.result : null;
+
+    // 주소의 ? 뒤에는 개인정보가 있을 수 있어 남기지 않습니다.
+    const [path] = request.originalUrl.split('?');
+    const line = `${requestId} ${request.method} ${path} ${status} ${code}`;
+    if (status >= 500) this.logger.error(`${line}\n${describeError(exception)}`);
+    else this.logger.warn(line);
+
+    // 이미 보내던 응답에는 오류를 덧붙일 수 없어, 앱이 완성된 응답으로 착각하지 않게 끊습니다.
+    if (response.headersSent) {
+      response.destroy();
+      return;
+    }
+    response.status(status).json({ isSuccess: false, code, message: ERRORS[code].message, result });
+  }
+}
+
+function codeOf(status: number): ErrorCode {
+  return CODE_BY_STATUS[status] ?? (status >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_FAILED');
+}
+
+/** 오류 메시지에는 SQL 값이나 토큰이 섞일 수 있어 이름, DB 오류 코드, 코드 위치만 남깁니다. */
+export function describeError(exception: unknown): string {
+  if (!(exception instanceof Error)) return typeof exception;
+  // DB 오류는 여러 겹으로 감싸여 오므로 가장 안쪽 원인의 코드를 찾습니다.
+  let cause: Error = exception;
+  while (cause.cause instanceof Error) cause = cause.cause;
+  const { code } = cause as { code?: unknown };
+  const frames = exception.stack?.split('\n').filter((line) => /^\s+at /.test(line)) ?? [];
+  return [`${exception.name} ${typeof code === 'string' ? code : ''}`.trim(), ...frames].join('\n');
+}
