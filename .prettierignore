@@ -1,0 +1,7 @@
+# 생성물과 사람이 쓰는 문서
+pnpm-lock.yaml
+dist/
+drizzle/
+coverage/
+*.md
+.github/ISSUE_TEMPLATE/

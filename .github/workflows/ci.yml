@@ -1,0 +1,34 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  # PR은 마지막 푸시만 검사하고, 병합된 커밋은 하나도 건너뛰지 않습니다.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: cp .env.example .env
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - name: 실제 DB에 연결해 서버 띄워 보기
+        run: |
+          docker compose up -d --wait
+          pnpm start &
+          curl --fail --silent --show-error --max-time 15 --retry 10 --retry-delay 1 --retry-connrefused http://localhost:3000/v1/health

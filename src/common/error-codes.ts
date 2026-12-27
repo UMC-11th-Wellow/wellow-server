@@ -1,0 +1,33 @@
+/**
+ * 모든 오류의 HTTP 상태, 코드, 문구. 오류는 여기에만 정의하고 `new AppError('NOT_FOUND')`처럼 이름으로 씁니다.
+ * 앱은 코드로 분기하므로 배포한 코드는 바꾸지 않습니다. 문구는 사용자가 읽는 해요체로 쓰고 내부 정보를 넣지 않습니다.
+ */
+export const ERRORS = {
+  /** 요청이 스키마와 다름. result에 틀린 위치가 들어갑니다. */
+  VALIDATION_ERROR: { status: 400, message: '입력한 값을 확인해 주세요.' },
+  UNAUTHORIZED: { status: 401, message: '로그인이 필요해요.' },
+  FORBIDDEN: { status: 403, message: '권한이 없어요.' },
+  NOT_FOUND: { status: 404, message: '찾을 수 없어요.' },
+  CONFLICT: { status: 409, message: '지금 상태에서는 할 수 없어요.' },
+  PAYLOAD_TOO_LARGE: { status: 413, message: '보낸 내용이 너무 커요.' },
+  RATE_LIMITED: { status: 429, message: '잠시 뒤에 다시 시도해 주세요.' },
+  /** 위에 없는 4xx */
+  REQUEST_FAILED: { status: 400, message: '요청을 처리할 수 없어요.' },
+  /** 예상 못 한 오류 */
+  INTERNAL_ERROR: { status: 500, message: '서버에 문제가 생겼어요.' },
+  SERVICE_UNAVAILABLE: { status: 503, message: '지금은 이용할 수 없어요. 잠시 뒤에 다시 시도해 주세요.' },
+} as const satisfies Record<string, { status: number; message: string }>;
+
+export type ErrorCode = keyof typeof ERRORS;
+
+/** Nest가 직접 던지는 오류(없는 경로, 깨진 JSON 등)에 붙일 코드 */
+export const CODE_BY_STATUS: Partial<Record<number, ErrorCode>> = {
+  400: 'VALIDATION_ERROR',
+  401: 'UNAUTHORIZED',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  409: 'CONFLICT',
+  413: 'PAYLOAD_TOO_LARGE',
+  429: 'RATE_LIMITED',
+  503: 'SERVICE_UNAVAILABLE',
+};

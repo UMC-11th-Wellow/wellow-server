@@ -1,0 +1,5 @@
+# 설치 스크립트를 돌려도 되는 패키지. 새 패키지가 요구하면 내용을 보고 정합니다.
+allowBuilds:
+  # Swagger UI가 끌고 오는 설치 통계 수집기
+  '@scarf/scarf': false
+  esbuild: true
