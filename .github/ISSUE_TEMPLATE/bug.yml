@@ -1,4 +1,4 @@
-name: 버그
+name: 버그 제보
 description: 재현할 수 있는 문제를 알려 주세요.
 title: "[버그] "
 labels: ["bug"]
