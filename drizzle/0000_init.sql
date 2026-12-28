@@ -25,17 +25,6 @@ CREATE TABLE "user_identities" (
 	CONSTRAINT "ck_user_identities_provider" CHECK ("user_identities"."provider" in ('apple', 'kakao', 'google'))
 );
 --> statement-breakpoint
-CREATE TABLE "user_sessions" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"user_id" uuid NOT NULL,
-	"token_hash" varchar(64) NOT NULL,
-	"device_id" varchar(128),
-	"expires_at" timestamp with time zone NOT NULL,
-	"last_used_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "uq_user_sessions_token_hash" UNIQUE("token_hash")
-);
---> statement-breakpoint
 CREATE TABLE "users" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"call_name" varchar(10),
@@ -540,7 +529,6 @@ CREATE TABLE "subscriptions" (
 --> statement-breakpoint
 ALTER TABLE "device_tokens" ADD CONSTRAINT "device_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_identities" ADD CONSTRAINT "user_identities_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "user_sessions" ADD CONSTRAINT "user_sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_consents" ADD CONSTRAINT "user_consents_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_consents" ADD CONSTRAINT "fk_user_consents_document" FOREIGN KEY ("consent_type","document_version") REFERENCES "public"."consent_documents"("consent_type","version") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "daily_submissions" ADD CONSTRAINT "daily_submissions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -578,8 +566,6 @@ CREATE UNIQUE INDEX "uq_device_tokens_user_device_type" ON "device_tokens" USING
 CREATE INDEX "idx_device_tokens_user_active" ON "device_tokens" USING btree ("user_id","token_type") WHERE "device_tokens"."is_active" = true;--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_user_identities_provider_sub" ON "user_identities" USING btree ("provider","provider_user_id");--> statement-breakpoint
 CREATE INDEX "idx_user_identities_user_id" ON "user_identities" USING btree ("user_id");--> statement-breakpoint
-CREATE INDEX "idx_user_sessions_user" ON "user_sessions" USING btree ("user_id");--> statement-breakpoint
-CREATE INDEX "idx_user_sessions_expires" ON "user_sessions" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "idx_users_active_call_minute" ON "users" USING btree ("call_minute") WHERE "users"."status" = 'active';--> statement-breakpoint
 CREATE INDEX "idx_users_trial_ends" ON "users" USING btree ("trial_ends_service_date") WHERE "users"."plan" = 'trial';--> statement-breakpoint
 CREATE INDEX "idx_user_consents_latest" ON "user_consents" USING btree ("user_id","consent_type","acted_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);--> statement-breakpoint

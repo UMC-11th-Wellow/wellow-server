@@ -88,23 +88,6 @@ export const userIdentities = pgTable(
   ],
 );
 
-/** 로그인 세션 */
-export const userSessions = pgTable(
-  'user_sessions',
-  {
-    id: id(),
-    userId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    tokenHash: varchar({ length: 64 }).notNull().unique('uq_user_sessions_token_hash'),
-    deviceId: varchar({ length: 128 }),
-    expiresAt: timestamptz().notNull(),
-    lastUsedAt: timestamptz().notNull().defaultNow(),
-    createdAt: createdAt(),
-  },
-  (t) => [index('idx_user_sessions_user').on(t.userId), index('idx_user_sessions_expires').on(t.expiresAt)],
-);
-
 /** 푸시·VoIP 토큰 저장 */
 export const deviceTokens = pgTable(
   'device_tokens',
