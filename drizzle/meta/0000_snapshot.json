@@ -60,13 +60,6 @@
           "notNull": true,
           "default": true
         },
-        "last_seen_at": {
-          "name": "last_seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -217,12 +210,6 @@
           "type": "varchar(255)",
           "primaryKey": false,
           "notNull": true
-        },
-        "email_hash": {
-          "name": "email_hash",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -645,12 +632,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "ip_hash": {
-          "name": "ip_hash",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": false
         },
         "user_agent": {
           "name": "user_agent",
@@ -1345,13 +1326,6 @@
           "notNull": true,
           "default": 127
         },
-        "times_per_week": {
-          "name": "times_per_week",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 7
-        },
         "pending_days_of_week": {
           "name": "pending_days_of_week",
           "type": "smallint",
@@ -1501,10 +1475,6 @@
         "ck_routines_days_of_week": {
           "name": "ck_routines_days_of_week",
           "value": "\"routines\".\"days_of_week\" >= 1 AND \"routines\".\"days_of_week\" <= 127"
-        },
-        "ck_routines_times_per_week": {
-          "name": "ck_routines_times_per_week",
-          "value": "\"routines\".\"times_per_week\" >= 1 AND \"routines\".\"times_per_week\" <= 7"
         },
         "ck_routines_pending_days_of_week": {
           "name": "ck_routines_pending_days_of_week",
@@ -2596,12 +2566,6 @@
           "notNull": true,
           "default": "'pending'"
         },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "decided_service_date": {
           "name": "decided_service_date",
           "type": "date",
@@ -3577,12 +3541,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "awarded_month": {
-          "name": "awarded_month",
-          "type": "char(7)",
-          "primaryKey": false,
-          "notNull": true
-        },
         "placed_slot": {
           "name": "placed_slot",
           "type": "smallint",
@@ -3637,27 +3595,6 @@
           ],
           "isUnique": true,
           "where": "\"souvenirs\".\"placed_slot\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_souvenirs_user_month": {
-          "name": "idx_souvenirs_user_month",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "awarded_month",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3773,12 +3710,6 @@
         },
         "week_start_date": {
           "name": "week_start_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "week_end_date": {
-          "name": "week_end_date",
           "type": "date",
           "primaryKey": false,
           "notNull": true

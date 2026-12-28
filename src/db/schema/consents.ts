@@ -43,7 +43,6 @@ export const userConsents = pgTable(
     documentVersion: varchar({ length: 32 }).notNull(),
     granted: boolean().notNull(),
     actedAt: timestamptz().notNull().defaultNow(),
-    ipHash: varchar({ length: 64 }),
     userAgent: varchar({ length: 255 }),
   },
   (t) => [

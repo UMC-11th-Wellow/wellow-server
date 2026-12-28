@@ -15,7 +15,6 @@ export const weeklyReports = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     weekStartDate: date().notNull(),
-    weekEndDate: date().notNull(),
     reflectedDays: smallint().notNull().default(0),
     categoryStatsJson: jsonb().notNull().default([]),
     topReasonsJson: jsonb().notNull().default([]),
@@ -42,7 +41,6 @@ export const souvenirs = pgTable(
     routineId: uuid().references(() => routines.id, { onDelete: 'set null' }),
     wellyMessage: varchar({ length: 120 }).notNull(),
     awardedServiceDate: date().notNull(),
-    awardedMonth: char({ length: 7 }).notNull(),
     placedSlot: smallint(),
     createdAt: createdAt(),
   },
@@ -51,7 +49,6 @@ export const souvenirs = pgTable(
     uniqueIndex('uq_souvenirs_user_slot')
       .on(t.userId, t.placedSlot)
       .where(sql`${t.placedSlot} IS NOT NULL`),
-    index('idx_souvenirs_user_month').on(t.userId, t.awardedMonth),
     index('idx_souvenirs_cooldown').on(t.userId, t.triggerKind, t.routineId, t.awardedServiceDate.desc().nullsFirst()),
     index('idx_souvenirs_routine').on(t.routineId),
     oneOf('ck_souvenirs_trigger_kind', t.triggerKind, SOUVENIR_TRIGGERS),

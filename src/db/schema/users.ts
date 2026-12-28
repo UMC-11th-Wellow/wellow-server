@@ -78,7 +78,6 @@ export const userIdentities = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     provider: varchar({ length: 16, enum: AUTH_PROVIDERS }).notNull(),
     providerUserId: varchar({ length: 255 }).notNull(),
-    emailHash: varchar({ length: 64 }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -102,7 +101,6 @@ export const deviceTokens = pgTable(
     token: varchar({ length: 512 }).notNull(),
     environment: varchar({ length: 16, enum: PUSH_ENVIRONMENTS }).notNull().default('production'),
     isActive: boolean().notNull().default(true),
-    lastSeenAt: timestamptz().notNull().defaultNow(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

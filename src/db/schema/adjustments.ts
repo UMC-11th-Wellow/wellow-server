@@ -49,7 +49,6 @@ export const adjustmentProposals = pgTable(
     suggestedUntilDate: date(),
     evidenceJson: jsonb().notNull(),
     status: varchar({ length: 16, enum: PROPOSAL_STATUSES }).notNull().default('pending'),
-    decidedAt: timestamptz(),
     decidedServiceDate: date(),
     expiresAt: timestamptz().notNull(),
     createdAt: createdAt(),

@@ -7,7 +7,6 @@ CREATE TABLE "device_tokens" (
 	"token" varchar(512) NOT NULL,
 	"environment" varchar(16) DEFAULT 'production' NOT NULL,
 	"is_active" boolean DEFAULT true NOT NULL,
-	"last_seen_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "ck_device_tokens_platform" CHECK ("device_tokens"."platform" in ('ios', 'android')),
@@ -20,7 +19,6 @@ CREATE TABLE "user_identities" (
 	"user_id" uuid NOT NULL,
 	"provider" varchar(16) NOT NULL,
 	"provider_user_id" varchar(255) NOT NULL,
-	"email_hash" varchar(64),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "ck_user_identities_provider" CHECK ("user_identities"."provider" in ('apple', 'kakao', 'google'))
 );
@@ -80,7 +78,6 @@ CREATE TABLE "user_consents" (
 	"document_version" varchar(32) NOT NULL,
 	"granted" boolean NOT NULL,
 	"acted_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"ip_hash" varchar(64),
 	"user_agent" varchar(255)
 );
 --> statement-breakpoint
@@ -154,7 +151,6 @@ CREATE TABLE "routines" (
 	"pending_effective_date" date,
 	"at_floor_since" date,
 	"days_of_week" smallint DEFAULT 127 NOT NULL,
-	"times_per_week" smallint DEFAULT 7 NOT NULL,
 	"pending_days_of_week" smallint,
 	"time_slot" varchar(16) NOT NULL,
 	"cue" varchar(32),
@@ -173,7 +169,6 @@ CREATE TABLE "routines" (
 	CONSTRAINT "ck_routines_current_target" CHECK ("routines"."current_target" >= 1),
 	CONSTRAINT "ck_routines_pending_target" CHECK ("routines"."pending_target" >= 1),
 	CONSTRAINT "ck_routines_days_of_week" CHECK ("routines"."days_of_week" >= 1 AND "routines"."days_of_week" <= 127),
-	CONSTRAINT "ck_routines_times_per_week" CHECK ("routines"."times_per_week" >= 1 AND "routines"."times_per_week" <= 7),
 	CONSTRAINT "ck_routines_pending_days_of_week" CHECK ("routines"."pending_days_of_week" >= 1 AND "routines"."pending_days_of_week" <= 127),
 	CONSTRAINT "ck_routines_time_slot" CHECK ("routines"."time_slot" in ('morning', 'afternoon', 'evening', 'night', 'any')),
 	CONSTRAINT "ck_routines_status" CHECK ("routines"."status" in ('active', 'paused', 'deleted')),
@@ -318,7 +313,6 @@ CREATE TABLE "adjustment_proposals" (
 	"suggested_until_date" date,
 	"evidence_json" jsonb NOT NULL,
 	"status" varchar(16) DEFAULT 'pending' NOT NULL,
-	"decided_at" timestamp with time zone,
 	"decided_service_date" date,
 	"expires_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -414,7 +408,6 @@ CREATE TABLE "souvenirs" (
 	"routine_id" uuid,
 	"welly_message" varchar(120) NOT NULL,
 	"awarded_service_date" date NOT NULL,
-	"awarded_month" char(7) NOT NULL,
 	"placed_slot" smallint,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "ck_souvenirs_trigger_kind" CHECK ("souvenirs"."trigger_kind" in ('first_7_days', 'raised_target', 'returned_after_7d', 'resumed_routine')),
@@ -425,7 +418,6 @@ CREATE TABLE "weekly_reports" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"week_start_date" date NOT NULL,
-	"week_end_date" date NOT NULL,
 	"reflected_days" smallint DEFAULT 0 NOT NULL,
 	"category_stats_json" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"top_reasons_json" jsonb DEFAULT '[]'::jsonb NOT NULL,
@@ -601,7 +593,6 @@ CREATE INDEX "idx_notifications_sent" ON "notifications" USING btree ("sent_at")
 CREATE UNIQUE INDEX "uq_monthly_albums_user_ym" ON "monthly_albums" USING btree ("user_id","year_month");--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_souvenirs_user_day" ON "souvenirs" USING btree ("user_id","awarded_service_date");--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_souvenirs_user_slot" ON "souvenirs" USING btree ("user_id","placed_slot") WHERE "souvenirs"."placed_slot" IS NOT NULL;--> statement-breakpoint
-CREATE INDEX "idx_souvenirs_user_month" ON "souvenirs" USING btree ("user_id","awarded_month");--> statement-breakpoint
 CREATE INDEX "idx_souvenirs_cooldown" ON "souvenirs" USING btree ("user_id","trigger_kind","routine_id","awarded_service_date" DESC NULLS FIRST);--> statement-breakpoint
 CREATE INDEX "idx_souvenirs_routine" ON "souvenirs" USING btree ("routine_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_weekly_reports_user_week" ON "weekly_reports" USING btree ("user_id","week_start_date");--> statement-breakpoint
