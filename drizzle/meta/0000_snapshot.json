@@ -735,8 +735,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.user_consent_histories": {
-      "name": "user_consent_histories",
+    "public.user_consents": {
+      "name": "user_consents",
       "schema": "",
       "columns": {
         "id": {
@@ -791,122 +791,8 @@
         }
       },
       "indexes": {
-        "idx_consent_histories_user_acted": {
-          "name": "idx_consent_histories_user_acted",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "acted_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "first"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "user_consent_histories_user_id_users_id_fk": {
-          "name": "user_consent_histories_user_id_users_id_fk",
-          "tableFrom": "user_consent_histories",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fk_consent_histories_document": {
-          "name": "fk_consent_histories_document",
-          "tableFrom": "user_consent_histories",
-          "tableTo": "consent_documents",
-          "columnsFrom": [
-            "consent_type",
-            "document_version"
-          ],
-          "columnsTo": [
-            "consent_type",
-            "version"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.user_consents": {
-      "name": "user_consents",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "consent_type": {
-          "name": "consent_type",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_version": {
-          "name": "document_version",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "granted": {
-          "name": "granted",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "granted_at": {
-          "name": "granted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "uq_user_consents_user_type": {
-          "name": "uq_user_consents_user_type",
+        "idx_user_consents_latest": {
+          "name": "idx_user_consents_latest",
           "columns": [
             {
               "expression": "user_id",
@@ -919,9 +805,21 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "acted_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
             }
           ],
-          "isUnique": true,
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -960,16 +858,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "ck_user_consents_consent_type": {
-          "name": "ck_user_consents_consent_type",
-          "value": "\"user_consents\".\"consent_type\" in ('terms', 'privacy', 'age_19_plus', 'voice_processing', 'memory_storage', 'calendar_read', 'marketing_push')"
-        },
-        "ck_user_consents_granted_at": {
-          "name": "ck_user_consents_granted_at",
-          "value": "NOT \"user_consents\".\"granted\" OR \"user_consents\".\"granted_at\" IS NOT NULL"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.daily_submissions": {

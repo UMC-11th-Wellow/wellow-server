@@ -1,4 +1,4 @@
-import { eq, getTableName, is } from 'drizzle-orm';
+import { desc, eq, getTableName, is } from 'drizzle-orm';
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import { createTestDb } from '../../../test/db.js';
 import type { Db } from '../db.module.js';
@@ -51,7 +51,7 @@ describe('DB 테이블', () => {
   const rejectedBy = (constraint: string) => ({ cause: expect.objectContaining({ constraint }) as unknown });
 
   it('마이그레이션에 코드의 모든 테이블과 컬럼이 있다', async () => {
-    expect(tables).toHaveLength(28);
+    expect(tables).toHaveLength(27);
     for (const table of tables) await expect(db.select().from(table), getTableName(table)).resolves.toEqual([]);
   });
 
@@ -108,6 +108,39 @@ describe('DB 테이블', () => {
       const rows = await db.select({ userId: table.userId }).from(table);
       expect(rows, getTableName(table)).toEqual([{ userId: other.id }]);
     }
+  });
+
+  it('동의는 항목마다 가장 최근 줄이 지금 상태이고, 이전 기록도 남는다', async () => {
+    const { id: userId } = await addUser();
+    await db.insert(schema.consentDocuments).values(
+      (['terms', 'marketing_push'] as const).map((consentType) => ({
+        consentType,
+        version: 'v1',
+        title: consentType,
+        required: consentType === 'terms',
+        effectiveFrom: today,
+      })),
+    );
+    const { userConsents } = schema;
+    const consent = { userId, documentVersion: 'v1', actedAt: new Date('2027-01-04T00:00:00Z') };
+    await db.insert(userConsents).values({ ...consent, consentType: 'terms', granted: true });
+    // 처리 시각이 같아도 나중에 저장한 줄이 최신입니다.
+    await db.insert(userConsents).values({ ...consent, consentType: 'marketing_push', granted: true });
+    await db.insert(userConsents).values({ ...consent, consentType: 'marketing_push', granted: false });
+
+    const latest = await db
+      .selectDistinctOn([userConsents.consentType], {
+        consentType: userConsents.consentType,
+        granted: userConsents.granted,
+      })
+      .from(userConsents)
+      .where(eq(userConsents.userId, userId))
+      .orderBy(userConsents.consentType, desc(userConsents.actedAt), desc(userConsents.id));
+    expect(latest).toEqual([
+      { consentType: 'marketing_push', granted: false },
+      { consentType: 'terms', granted: true },
+    ]);
+    expect(await db.$count(userConsents, eq(userConsents.userId, userId))).toBe(3);
   });
 
   it('ID는 만든 순서대로 커지는 UUID v7이다', async () => {

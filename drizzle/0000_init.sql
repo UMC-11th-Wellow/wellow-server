@@ -88,7 +88,7 @@ CREATE TABLE "consent_documents" (
 	CONSTRAINT "ck_consent_documents_consent_type" CHECK ("consent_documents"."consent_type" in ('terms', 'privacy', 'age_19_plus', 'voice_processing', 'memory_storage', 'calendar_read', 'marketing_push'))
 );
 --> statement-breakpoint
-CREATE TABLE "user_consent_histories" (
+CREATE TABLE "user_consents" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"consent_type" varchar(32) NOT NULL,
@@ -97,19 +97,6 @@ CREATE TABLE "user_consent_histories" (
 	"acted_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"ip_hash" varchar(64),
 	"user_agent" varchar(255)
-);
---> statement-breakpoint
-CREATE TABLE "user_consents" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"user_id" uuid NOT NULL,
-	"consent_type" varchar(32) NOT NULL,
-	"document_version" varchar(32) NOT NULL,
-	"granted" boolean NOT NULL,
-	"granted_at" timestamp with time zone,
-	"revoked_at" timestamp with time zone,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "ck_user_consents_consent_type" CHECK ("user_consents"."consent_type" in ('terms', 'privacy', 'age_19_plus', 'voice_processing', 'memory_storage', 'calendar_read', 'marketing_push')),
-	CONSTRAINT "ck_user_consents_granted_at" CHECK (NOT "user_consents"."granted" OR "user_consents"."granted_at" IS NOT NULL)
 );
 --> statement-breakpoint
 CREATE TABLE "daily_submissions" (
@@ -558,8 +545,6 @@ CREATE TABLE "subscriptions" (
 ALTER TABLE "device_tokens" ADD CONSTRAINT "device_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_identities" ADD CONSTRAINT "user_identities_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_sessions" ADD CONSTRAINT "user_sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "user_consent_histories" ADD CONSTRAINT "user_consent_histories_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "user_consent_histories" ADD CONSTRAINT "fk_consent_histories_document" FOREIGN KEY ("consent_type","document_version") REFERENCES "public"."consent_documents"("consent_type","version") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_consents" ADD CONSTRAINT "user_consents_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_consents" ADD CONSTRAINT "fk_user_consents_document" FOREIGN KEY ("consent_type","document_version") REFERENCES "public"."consent_documents"("consent_type","version") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "daily_submissions" ADD CONSTRAINT "daily_submissions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -601,8 +586,7 @@ CREATE INDEX "idx_user_sessions_user" ON "user_sessions" USING btree ("user_id")
 CREATE INDEX "idx_user_sessions_expires" ON "user_sessions" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "idx_users_active_call_minute" ON "users" USING btree ("call_minute") WHERE "users"."status" = 'active';--> statement-breakpoint
 CREATE INDEX "idx_users_trial_ends" ON "users" USING btree ("trial_ends_service_date") WHERE "users"."plan" = 'trial';--> statement-breakpoint
-CREATE INDEX "idx_consent_histories_user_acted" ON "user_consent_histories" USING btree ("user_id","acted_at" DESC NULLS FIRST);--> statement-breakpoint
-CREATE UNIQUE INDEX "uq_user_consents_user_type" ON "user_consents" USING btree ("user_id","consent_type");--> statement-breakpoint
+CREATE INDEX "idx_user_consents_latest" ON "user_consents" USING btree ("user_id","consent_type","acted_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_daily_submissions_user_date" ON "daily_submissions" USING btree ("user_id","service_date");--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_routine_checkins_user_routine_date" ON "routine_checkins" USING btree ("user_id","routine_id","service_date");--> statement-breakpoint
 CREATE INDEX "idx_routine_checkins_routine_date" ON "routine_checkins" USING btree ("routine_id","service_date" DESC NULLS FIRST);--> statement-breakpoint

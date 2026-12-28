@@ -1,17 +1,5 @@
-import { sql } from 'drizzle-orm';
-import {
-  boolean,
-  check,
-  date,
-  foreignKey,
-  index,
-  pgTable,
-  primaryKey,
-  uniqueIndex,
-  uuid,
-  varchar,
-} from 'drizzle-orm/pg-core';
-import { createdAt, id, oneOf, timestamptz, updatedAt } from './columns.js';
+import { boolean, date, foreignKey, index, pgTable, primaryKey, uuid, varchar } from 'drizzle-orm/pg-core';
+import { createdAt, id, oneOf, timestamptz } from './columns.js';
 import { users } from './users.js';
 
 export const CONSENT_TYPES = [
@@ -43,36 +31,9 @@ export const consentDocuments = pgTable(
   ],
 );
 
-/** 항목별 현재 동의 상태 */
+/** 동의와 철회 기록. 추가만 하고 고치지 않습니다. 지금 상태는 항목마다 가장 최근 줄입니다. */
 export const userConsents = pgTable(
   'user_consents',
-  {
-    id: id(),
-    userId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    consentType: varchar({ length: 32, enum: CONSENT_TYPES }).notNull(),
-    documentVersion: varchar({ length: 32 }).notNull(),
-    granted: boolean().notNull(),
-    grantedAt: timestamptz(),
-    revokedAt: timestamptz(),
-    updatedAt: updatedAt(),
-  },
-  (t) => [
-    foreignKey({
-      name: 'fk_user_consents_document',
-      columns: [t.consentType, t.documentVersion],
-      foreignColumns: [consentDocuments.consentType, consentDocuments.version],
-    }),
-    uniqueIndex('uq_user_consents_user_type').on(t.userId, t.consentType),
-    oneOf('ck_user_consents_consent_type', t.consentType, CONSENT_TYPES),
-    check('ck_user_consents_granted_at', sql`NOT ${t.granted} OR ${t.grantedAt} IS NOT NULL`),
-  ],
-);
-
-/** 동의·철회 이력(추가만 함) */
-export const userConsentHistories = pgTable(
-  'user_consent_histories',
   {
     id: id(),
     userId: uuid()
@@ -87,10 +48,16 @@ export const userConsentHistories = pgTable(
   },
   (t) => [
     foreignKey({
-      name: 'fk_consent_histories_document',
+      name: 'fk_user_consents_document',
       columns: [t.consentType, t.documentVersion],
       foreignColumns: [consentDocuments.consentType, consentDocuments.version],
     }),
-    index('idx_consent_histories_user_acted').on(t.userId, t.actedAt.desc().nullsFirst()),
+    // 처리 시각이 같으면 나중에 만든 줄(id가 큰 줄)이 최신입니다.
+    index('idx_user_consents_latest').on(
+      t.userId,
+      t.consentType,
+      t.actedAt.desc().nullsFirst(),
+      t.id.desc().nullsFirst(),
+    ),
   ],
 );
