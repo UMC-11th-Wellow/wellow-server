@@ -759,12 +759,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "client_recorded_at": {
-          "name": "client_recorded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "reflection_type": {
           "name": "reflection_type",
           "type": "varchar(16)",
@@ -962,12 +956,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "client_recorded_at": {
-          "name": "client_recorded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
