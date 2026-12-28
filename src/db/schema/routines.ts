@@ -48,7 +48,7 @@ export const MISS_REASONS = [
   'custom',
 ] as const;
 export const CHECKIN_SOURCES = ['app', 'call', 'text', 'backfill'] as const;
-export const ROUTINE_EVENT_KINDS = ['created', 'target_changed', 'paused', 'resumed'] as const;
+export const ROUTINE_EVENT_KINDS = ['created', 'target_changed', 'days_changed', 'paused', 'resumed'] as const;
 
 /** 사용자 루틴 */
 export const routines = pgTable(
@@ -184,7 +184,10 @@ export const routineCheckins = pgTable(
   ],
 );
 
-/** 루틴 변경 이력 */
+/**
+ * 루틴 변경 이력. 지난 날의 목표량과 반복 요일은 지금 값이 아니라 이 이력으로 되짚습니다.
+ * `fromValue`와 `toValue`는 `created`·`target_changed`에서는 목표량, `days_changed`에서는 요일 비트마스크입니다.
+ */
 export const routineEvents = pgTable(
   'routine_events',
   {

@@ -1246,7 +1246,7 @@
       "checkConstraints": {
         "ck_routine_events_kind": {
           "name": "ck_routine_events_kind",
-          "value": "\"routine_events\".\"kind\" in ('created', 'target_changed', 'paused', 'resumed')"
+          "value": "\"routine_events\".\"kind\" in ('created', 'target_changed', 'days_changed', 'paused', 'resumed')"
         }
       },
       "isRLSEnabled": false

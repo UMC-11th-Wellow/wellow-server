@@ -136,7 +136,7 @@ CREATE TABLE "routine_events" (
 	"to_value" integer,
 	"service_date" date NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "ck_routine_events_kind" CHECK ("routine_events"."kind" in ('created', 'target_changed', 'paused', 'resumed'))
+	CONSTRAINT "ck_routine_events_kind" CHECK ("routine_events"."kind" in ('created', 'target_changed', 'days_changed', 'paused', 'resumed'))
 );
 --> statement-breakpoint
 CREATE TABLE "routines" (

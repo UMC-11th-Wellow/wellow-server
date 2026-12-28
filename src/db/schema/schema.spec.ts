@@ -1,4 +1,4 @@
-import { desc, eq, getTableName, is } from 'drizzle-orm';
+import { and, desc, eq, getTableName, gt, is } from 'drizzle-orm';
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import { createTestDb } from '../../../test/db.js';
 import type { Db } from '../db.module.js';
@@ -235,6 +235,40 @@ describe('DB 테이블', () => {
         .values({ userId, provider, providerUserId: 'apple-user', appleRefreshToken: 'x' });
     await add('apple');
     await expect(add('kakao')).rejects.toMatchObject(rejectedBy('ck_user_identities_apple_refresh_token'));
+  });
+
+  it('반복 요일을 바꿔도 지난 날의 요일을 이력으로 되짚을 수 있다', async () => {
+    const { id: userId } = await addUser();
+    const { id: routineId } = await addRoutine(userId);
+    const [weekdays, everyday] = [62, 127];
+    const { routineEvents } = schema;
+    await db.insert(routineEvents).values({
+      userId,
+      routineId,
+      kind: 'days_changed',
+      fromValue: weekdays,
+      toValue: everyday,
+      serviceDate: today,
+    });
+
+    // 그날 뒤에 처음 바뀐 기록의 이전 값이 그날 요일입니다. 없으면 지금 요일입니다.
+    const daysOn = async (date: string) => {
+      const [next] = await db
+        .select()
+        .from(routineEvents)
+        .where(
+          and(
+            eq(routineEvents.routineId, routineId),
+            eq(routineEvents.kind, 'days_changed'),
+            gt(routineEvents.serviceDate, date),
+          ),
+        )
+        .orderBy(routineEvents.serviceDate, routineEvents.createdAt)
+        .limit(1);
+      return next?.fromValue ?? everyday;
+    };
+    expect(await daysOn('2027-01-03')).toBe(weekdays);
+    expect(await daysOn(today)).toBe(everyday);
   });
 
   it('고치면 수정 시각이 바뀐다', async () => {
