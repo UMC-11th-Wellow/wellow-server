@@ -1,21 +1,17 @@
-import {
-  defaultStackParser,
-  initWithoutDefaultIntegrations,
-  onUncaughtExceptionIntegration,
-  onUnhandledRejectionIntegration,
-} from '@sentry/node';
+import { defaultStackParser, initWithoutDefaultIntegrations, onUncaughtExceptionIntegration } from '@sentry/node';
 import type { ErrorEvent, NodeOptions } from '@sentry/node';
 import { codeLocations, errorSummary } from './errors.js';
 
 /**
  * 예상 못 한 서버 오류를 Sentry로 보냅니다. `SENTRY_DSN`이 비어 있으면 아무것도 켜지 않습니다.
- * 요청 오류는 `ErrorFilter`가 보내고, 서버가 꺼지는 오류는 아래 두 가지가 보낸 뒤 원래대로 서버를 끕니다.
+ * 요청 오류는 `ErrorFilter`가 보내고, 서버가 꺼지는 오류는 아래 integration이 보낸 뒤 원래대로 서버를 끕니다.
  */
 export function startSentry(options: Pick<NodeOptions, 'dsn' | 'environment' | 'transport'>): void {
   if (!options.dsn) return;
   initWithoutDefaultIntegrations({
     ...options,
-    integrations: [onUncaughtExceptionIntegration(), onUnhandledRejectionIntegration({ mode: 'strict' })],
+    // 처리하지 않은 Promise 거부도 Node가 여기로 넘깁니다. onUnhandledRejectionIntegration은 AbortError를 무시해 서버가 꺼지지 않으므로 쓰지 않습니다.
+    integrations: [onUncaughtExceptionIntegration()],
     beforeSend: (event, hint) => onlyAllowed(event, hint.originalException),
   });
 }
