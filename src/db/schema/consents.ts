@@ -52,6 +52,7 @@ export const userConsents = pgTable(
       foreignColumns: [consentDocuments.consentType, consentDocuments.version],
     }),
     // 같은 항목을 같은 시각에 두 번 저장할 수 없으므로, 처리 시각만으로 지금 상태가 하나로 정해집니다.
+    // 저장할 때는 사용자 행을 잠근 뒤 처리 시각을 정합니다. 기본값 now()는 트랜잭션 시작 시각이라, 잠금을 기다린 요청의 순서가 뒤집힐 수 있습니다.
     uniqueIndex('uq_user_consents_latest').on(t.userId, t.consentType, t.actedAt.desc().nullsFirst()),
   ],
 );
