@@ -84,7 +84,30 @@ services:
       timeout: 3s
       retries: 20
 
-  # 2분마다 새 이미지가 있는지 보고 배포합니다. 멈추기: docker compose stop deployer
+  # GitHub 작업을 받아 deployer를 깨웁니다. GitHub로 먼저 연결하므로 바깥에 여는 포트가 없습니다.
+  # 공개 저장소의 작업을 받으므로 Docker 권한과 비밀값을 주지 않습니다. 처음에 한 번 등록합니다(README.md).
+  runner:
+    <<: *common
+    image: ghcr.io/actions/actions-runner:2.339.1
+    mem_limit: 1g
+    pids_limit: 256
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      ACTIONS_RUNNER_HOOK_JOB_STARTED: /guard/runner-guard.sh
+    command: ['/home/runner/run.sh']
+    tmpfs: [/tmp]
+    volumes:
+      - ./runner-guard.sh:/guard/runner-guard.sh:ro
+      - runner:/home/runner
+      - trigger:/trigger
+      - result:/result:ro
+    networks: [runner]
+
+  # runner의 신호를 받았을 때와 처음 켜질 때만 새 이미지가 있는지 보고 배포합니다.
+  # 멈추기: docker compose stop deployer
   # Docker를 다룰 수 있는 권한이 있으므로 바깥에서 들어오는 길(edge)에는 붙이지 않습니다.
   deployer:
     <<: *common
@@ -97,13 +120,36 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - .:${PWD}
+      - trigger:/trigger
+      - result:/result
     working_dir: ${PWD}
-    entrypoint: ['sh', '-c', 'while :; do flock .lock sh deploy.sh; sleep 120; done']
+    entrypoint:
+      - sh
+      - -c
+      - |
+        chown 1001 /trigger
+        flock .lock sh deploy.sh
+        # 신호 지우기는 "받았다"는 뜻입니다. 그 뒤에 생기는 /result/status가 이번 배포의 결과입니다.
+        while :; do
+          i=0
+          while [ $$i -lt 60 ] && [ ! -e /trigger/deploy ]; do sleep 2; i=$$((i + 1)); done
+          if [ -e /trigger/deploy ]; then
+            rm -f /result/status
+            rm -rf /trigger/deploy
+            if out=$$(flock .lock sh deploy.sh); then state=ok; else state=failed; fi
+            echo "$$out"
+            printf '%s\n%s\n' "$$state" "$$out" >/result/status.tmp
+            mv /result/status.tmp /result/status
+          else
+            flock .lock sh deploy.sh keep
+          fi
+        done
     networks: [deployer]
 
 networks:
   default:
   deployer:
+  runner:
   edge:
     name: wellow-server-dev_edge
     # 웹 서버와 api만 주고받는 네트워크. 밖으로 나가는 길이 없습니다.
@@ -112,3 +158,6 @@ networks:
 volumes:
   pgdata18:
   redisdata:
+  runner:
+  trigger:
+  result:
