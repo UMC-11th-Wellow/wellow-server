@@ -1,4 +1,4 @@
-import { boolean, date, foreignKey, index, pgTable, primaryKey, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, date, foreignKey, pgTable, primaryKey, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { createdAt, id, oneOf, timestamptz } from './columns.js';
 import { users } from './users.js';
 
@@ -51,13 +51,7 @@ export const userConsents = pgTable(
       columns: [t.consentType, t.documentVersion],
       foreignColumns: [consentDocuments.consentType, consentDocuments.version],
     }),
-    // 처리 시각까지 같으면 id가 큰 줄을 고릅니다. 나중에 만든 줄의 id가 크다는 보장은 같은 DB 연결 안에서만 있으므로,
-    // 동의를 저장할 때는 같은 사용자의 요청을 한 번에 하나씩 처리하고 처리 시각이 이전 줄보다 늦게 해야 합니다.
-    index('idx_user_consents_latest').on(
-      t.userId,
-      t.consentType,
-      t.actedAt.desc().nullsFirst(),
-      t.id.desc().nullsFirst(),
-    ),
+    // 같은 항목을 같은 시각에 두 번 저장할 수 없으므로, 처리 시각만으로 지금 상태가 하나로 정해집니다.
+    uniqueIndex('uq_user_consents_latest').on(t.userId, t.consentType, t.actedAt.desc().nullsFirst()),
   ],
 );

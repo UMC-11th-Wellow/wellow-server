@@ -1,5 +1,5 @@
 {
-  "id": "839fdf6b-85d7-46e5-9938-2c4e53278d7c",
+  "id": "9d08358e-0ef3-46f4-8dfa-b462dfae8595",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -651,8 +651,8 @@
         }
       },
       "indexes": {
-        "idx_user_consents_latest": {
-          "name": "idx_user_consents_latest",
+        "uq_user_consents_latest": {
+          "name": "uq_user_consents_latest",
           "columns": [
             {
               "expression": "user_id",
@@ -671,15 +671,9 @@
               "isExpression": false,
               "asc": false,
               "nulls": "first"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "first"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}

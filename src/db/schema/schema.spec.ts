@@ -120,11 +120,14 @@ describe('DB 테이블', () => {
       })),
     );
     const { userConsents } = schema;
-    const consent = { userId, documentVersion: 'v1', actedAt: new Date('2027-01-04T00:00:00Z') };
-    await db.insert(userConsents).values({ ...consent, consentType: 'terms', granted: true });
-    // 같은 연결에서는 처리 시각이 같아도 나중에 저장한 줄이 최신입니다.
-    await db.insert(userConsents).values({ ...consent, consentType: 'marketing_push', granted: true });
-    await db.insert(userConsents).values({ ...consent, consentType: 'marketing_push', granted: false });
+    const [first, later] = [new Date('2027-01-04T00:00:00Z'), new Date('2027-01-04T00:00:01Z')];
+    const add = (consentType: 'terms' | 'marketing_push', granted: boolean, actedAt: Date) =>
+      db.insert(userConsents).values({ userId, documentVersion: 'v1', consentType, granted, actedAt });
+    await add('terms', true, first);
+    // 저장한 순서와 관계없이 처리 시각이 늦은 줄이 최신입니다.
+    await add('marketing_push', false, later);
+    await add('marketing_push', true, first);
+    await expect(add('marketing_push', true, later)).rejects.toMatchObject(rejectedBy('uq_user_consents_latest'));
 
     const latest = await db
       .selectDistinctOn([userConsents.consentType], {
@@ -133,7 +136,7 @@ describe('DB 테이블', () => {
       })
       .from(userConsents)
       .where(eq(userConsents.userId, userId))
-      .orderBy(userConsents.consentType, desc(userConsents.actedAt), desc(userConsents.id));
+      .orderBy(userConsents.consentType, desc(userConsents.actedAt));
     expect(latest).toEqual([
       { consentType: 'marketing_push', granted: false },
       { consentType: 'terms', granted: true },

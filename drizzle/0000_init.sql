@@ -506,7 +506,7 @@ CREATE UNIQUE INDEX "uq_user_identities_provider_sub" ON "user_identities" USING
 CREATE INDEX "idx_user_identities_user_id" ON "user_identities" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "idx_users_active_call_minute" ON "users" USING btree ("call_minute") WHERE "users"."status" = 'active';--> statement-breakpoint
 CREATE INDEX "idx_users_trial_ends" ON "users" USING btree ("trial_ends_service_date") WHERE "users"."plan" = 'trial';--> statement-breakpoint
-CREATE INDEX "idx_user_consents_latest" ON "user_consents" USING btree ("user_id","consent_type","acted_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_user_consents_latest" ON "user_consents" USING btree ("user_id","consent_type","acted_at" DESC NULLS FIRST);--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_daily_submissions_user_date" ON "daily_submissions" USING btree ("user_id","service_date");--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_routine_checkins_user_routine_date" ON "routine_checkins" USING btree ("user_id","routine_id","service_date");--> statement-breakpoint
 CREATE INDEX "idx_routine_checkins_routine_date" ON "routine_checkins" USING btree ("routine_id","service_date" DESC NULLS FIRST);--> statement-breakpoint
