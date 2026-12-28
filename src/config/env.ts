@@ -12,6 +12,7 @@ const EnvSchema = z.object({
   DB_USER: z.string().min(1),
   DB_PASSWORD: z.string().min(1),
   DB_SSL: z.stringbool().default(false),
+  SENTRY_DSN: z.union([z.literal(''), z.url()]).default(''),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

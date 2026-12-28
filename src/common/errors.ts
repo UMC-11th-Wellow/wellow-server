@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Catch, HttpException, Logger } from '@nestjs/common';
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
+import { captureException } from '@sentry/node';
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { CODE_BY_STATUS, ERRORS } from './error-codes.js';
@@ -51,6 +52,8 @@ export class ErrorFilter implements ExceptionFilter {
     const line = `${requestId} ${request.method} ${path} ${status} ${code}`;
     if (status >= 500) this.logger.error(`${line}\n${describeError(exception)}`);
     else this.logger.warn(line);
+    // 503처럼 코드에서 일부러 던진 오류는 이미 아는 상황이라 Sentry에 보내지 않습니다.
+    if (!(exception instanceof HttpException)) captureException(exception, { tags: { requestId } });
 
     // 이미 보내던 응답에는 오류를 덧붙일 수 없어, 앱이 완성된 응답으로 착각하지 않게 끊습니다.
     if (response.headersSent) {
@@ -67,11 +70,17 @@ function codeOf(status: number): ErrorCode {
 
 /** 오류 메시지에는 SQL 값이나 토큰이 섞일 수 있어 이름, DB 오류 코드, 코드 위치만 남깁니다. */
 export function describeError(exception: unknown): string {
+  const stack = exception instanceof Error ? exception.stack : undefined;
+  const frames = stack?.split('\n').filter((line) => /^\s+at /.test(line)) ?? [];
+  return [errorSummary(exception), ...frames].join('\n');
+}
+
+/** 오류의 이름과 DB 오류 코드. 예: `Error 23505` */
+export function errorSummary(exception: unknown): string {
   if (!(exception instanceof Error)) return typeof exception;
   // DB 오류는 여러 겹으로 감싸여 오므로 가장 안쪽 원인의 코드를 찾습니다.
   let cause: Error = exception;
   while (cause.cause instanceof Error) cause = cause.cause;
   const { code } = cause as { code?: unknown };
-  const frames = exception.stack?.split('\n').filter((line) => /^\s+at /.test(line)) ?? [];
-  return [`${exception.name} ${typeof code === 'string' ? code : ''}`.trim(), ...frames].join('\n');
+  return `${exception.name} ${typeof code === 'string' ? code : ''}`.trim();
 }
