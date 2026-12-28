@@ -145,6 +145,17 @@ describe('DB 테이블', () => {
     await db.insert(schema.calls).values(newCall(userId));
   });
 
+  it('푸시 토큰은 한 계정에서만 켜져 있다', async () => {
+    const [before, after] = [await addUser(), await addUser()];
+    const token = { deviceId: 'phone', tokenType: 'apns' as const, token: 'token' };
+    await db.insert(schema.deviceTokens).values({ ...token, userId: before.id });
+    const register = () => db.insert(schema.deviceTokens).values({ ...token, userId: after.id });
+
+    await expect(register()).rejects.toMatchObject(rejectedBy('uq_device_tokens_active_token'));
+    await db.update(schema.deviceTokens).set({ isActive: false }).where(eq(schema.deviceTokens.userId, before.id));
+    await register();
+  });
+
   it('고치면 수정 시각이 바뀐다', async () => {
     const { id } = await addUser();
     const old = new Date('2027-01-01T00:00:00Z');

@@ -128,6 +128,10 @@ export const deviceTokens = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    // 한 휴대폰에서 계정을 바꿔도 이전 계정의 알림이 가지 않게, 켜진 토큰은 한 계정에만 둡니다.
+    uniqueIndex('uq_device_tokens_active_token')
+      .on(t.tokenType, t.token)
+      .where(sql`${t.isActive} = true`),
     uniqueIndex('uq_device_tokens_user_device_type').on(t.userId, t.deviceId, t.tokenType),
     index('idx_device_tokens_user_active')
       .on(t.userId, t.tokenType)
