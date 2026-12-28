@@ -71,7 +71,6 @@ export const routines = pgTable(
     pendingDaysOfWeek: smallint(),
     timeSlot: varchar({ length: 16, enum: TIME_SLOTS }).notNull(),
     cue: varchar({ length: 32 }),
-    whyLine: varchar({ length: 30 }),
     isMedicationLike: boolean().notNull().default(false),
     status: varchar({ length: 16, enum: ROUTINE_STATUSES }).notNull().default('active'),
     pausedUntilServiceDate: date(),

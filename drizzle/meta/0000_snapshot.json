@@ -1354,12 +1354,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "why_line": {
-          "name": "why_line",
-          "type": "varchar(30)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "is_medication_like": {
           "name": "is_medication_like",
           "type": "boolean",

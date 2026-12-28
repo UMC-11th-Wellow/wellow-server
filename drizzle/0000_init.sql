@@ -156,7 +156,6 @@ CREATE TABLE "routines" (
 	"pending_days_of_week" smallint,
 	"time_slot" varchar(16) NOT NULL,
 	"cue" varchar(32),
-	"why_line" varchar(30),
 	"is_medication_like" boolean DEFAULT false NOT NULL,
 	"status" varchar(16) DEFAULT 'active' NOT NULL,
 	"paused_until_service_date" date,
