@@ -121,7 +121,7 @@ CREATE TABLE "routine_checkins" (
 	CONSTRAINT "ck_routine_checkins_status" CHECK ("routine_checkins"."status" in ('done', 'partial', 'missed', 'planned', 'unsubmitted', 'unconfirmed', 'paused')),
 	CONSTRAINT "ck_routine_checkins_target_snapshot" CHECK ("routine_checkins"."target_snapshot" >= 1),
 	CONSTRAINT "ck_routine_checkins_effort" CHECK ("routine_checkins"."effort" in ('easy', 'ok', 'hard')),
-	CONSTRAINT "ck_routine_checkins_reasons" CHECK (cardinality("routine_checkins"."reasons") between 1 and 7 and "routine_checkins"."reasons" <@ array['no_time', 'tired', 'forgot', 'unmotivated', 'schedule_changed', 'unknown', 'custom']::varchar[]),
+	CONSTRAINT "ck_routine_checkins_reasons" CHECK (cardinality("routine_checkins"."reasons") between 1 and 8 and "routine_checkins"."reasons" <@ array['no_time', 'tired', 'forgot', 'unmotivated', 'schedule_changed', 'too_high', 'unknown', 'custom']::varchar[]),
 	CONSTRAINT "ck_routine_checkins_source" CHECK ("routine_checkins"."source" in ('app', 'call', 'text', 'backfill')),
 	CONSTRAINT "ck_checkins_effort" CHECK ("routine_checkins"."effort" IS NULL OR "routine_checkins"."status" = 'done'),
 	CONSTRAINT "ck_checkins_reasons" CHECK (("routine_checkins"."reasons" IS NULL AND "routine_checkins"."reason_text" IS NULL) OR "routine_checkins"."status" IN ('partial','missed'))

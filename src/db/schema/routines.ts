@@ -43,6 +43,7 @@ export const MISS_REASONS = [
   'forgot',
   'unmotivated',
   'schedule_changed',
+  'too_high',
   'unknown',
   'custom',
 ] as const;
@@ -172,7 +173,7 @@ export const routineCheckins = pgTable(
     oneOf('ck_routine_checkins_effort', t.effort, EFFORTS),
     check(
       'ck_routine_checkins_reasons',
-      sql`cardinality(${t.reasons}) between 1 and 7 and ${t.reasons} <@ array[${quoted(MISS_REASONS)}]::varchar[]`,
+      sql`cardinality(${t.reasons}) between 1 and 8 and ${t.reasons} <@ array[${quoted(MISS_REASONS)}]::varchar[]`,
     ),
     oneOf('ck_routine_checkins_source', t.source, CHECKIN_SOURCES),
     check('ck_checkins_effort', sql`${t.effort} IS NULL OR ${t.status} = 'done'`),

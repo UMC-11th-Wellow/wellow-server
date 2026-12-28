@@ -1096,7 +1096,7 @@
         },
         "ck_routine_checkins_reasons": {
           "name": "ck_routine_checkins_reasons",
-          "value": "cardinality(\"routine_checkins\".\"reasons\") between 1 and 7 and \"routine_checkins\".\"reasons\" <@ array['no_time', 'tired', 'forgot', 'unmotivated', 'schedule_changed', 'unknown', 'custom']::varchar[]"
+          "value": "cardinality(\"routine_checkins\".\"reasons\") between 1 and 8 and \"routine_checkins\".\"reasons\" <@ array['no_time', 'tired', 'forgot', 'unmotivated', 'schedule_changed', 'too_high', 'unknown', 'custom']::varchar[]"
         },
         "ck_routine_checkins_source": {
           "name": "ck_routine_checkins_source",

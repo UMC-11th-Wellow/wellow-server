@@ -169,7 +169,7 @@ describe('DB 테이블', () => {
     await expect(add('missed', ['bored'])).rejects.toMatchObject(rejectedBy('ck_routine_checkins_reasons'));
     await expect(add('missed', [])).rejects.toMatchObject(rejectedBy('ck_routine_checkins_reasons'));
     await expect(add('done', ['tired'])).rejects.toMatchObject(rejectedBy('ck_checkins_reasons'));
-    await add('missed', ['tired', 'no_time']);
+    await add('missed', ['tired', 'too_high']);
     await expect(add('missed', ['tired'])).rejects.toMatchObject(rejectedBy('uq_routine_checkins_user_routine_date'));
   });
 
