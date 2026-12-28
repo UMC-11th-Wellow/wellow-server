@@ -1,6 +1,6 @@
 # wellow-server
 
-AI 음성 루틴 메이트 앱 **웰로우(Wellow)** 의 서버입니다. NestJS 12, TypeScript, PostgreSQL 18, Drizzle ORM을 씁니다.
+AI 음성 루틴 메이트 앱 **웰로우(Wellow)** 의 서버입니다. NestJS 12, TypeScript, PostgreSQL 18, Redis 8, Drizzle ORM을 씁니다.
 
 ## 시작하기
 
@@ -10,7 +10,7 @@ AI 음성 루틴 메이트 앱 **웰로우(Wellow)** 의 서버입니다. NestJS
 corepack enable                 # pnpm을 쓸 수 있게 합니다. 권한 오류가 나면 관리자 터미널에서 실행합니다.
 pnpm install
 cp .env.example .env
-docker compose up -d --wait     # 로컬 PostgreSQL
+docker compose up -d --wait     # 로컬 PostgreSQL과 Redis
 pnpm db:migrate                 # 테이블 만들기
 pnpm dev
 ```

@@ -26,13 +26,13 @@
 Docker가 있는 서버의 빈 폴더에 `compose.yml`, `deploy.sh`, `.env.example`을 복사한 뒤 그 폴더에서 실행합니다.
 
 ```sh
-cp .env.example .env && chmod 600 .env      # DB_PASSWORD와 EDGE_PROXY를 채웁니다
+cp .env.example .env && chmod 600 .env      # DB_PASSWORD, REDIS_PASSWORD, EDGE_PROXY를 채웁니다
 mkdir -p .docker && chmod 700 .docker
 docker --config "$PWD/.docker" login ghcr.io -u <GitHub 아이디>   # read:packages만 있는 토큰
 docker compose up -d deployer
 ```
 
-HTTPS는 서버에서 따로 도는 Caddy가 받습니다. `deployer`가 Caddy를 전용 네트워크(`wellow-server-dev_edge`)에 연결하므로 Caddy에는 아래 설정만 더합니다. DB는 이 네트워크에 없습니다.
+HTTPS는 서버에서 따로 도는 Caddy가 받습니다. `deployer`가 Caddy를 전용 네트워크(`wellow-server-dev_edge`)에 연결하므로 Caddy에는 아래 설정만 더합니다. DB와 Redis는 이 네트워크에 없습니다.
 
 ```caddy
 https://dev.wellow.kro.kr {
