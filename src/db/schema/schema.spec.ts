@@ -1,0 +1,159 @@
+import { eq, getTableName, is } from 'drizzle-orm';
+import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
+import { createTestDb } from '../../../test/db.js';
+import type { Db } from '../db.module.js';
+import * as schema from './index.js';
+
+const tables = Object.values(schema).filter((value) => is(value, PgTable));
+const today = '2027-01-04';
+
+describe('DB 테이블', () => {
+  let db: Db;
+
+  beforeAll(async () => {
+    db = await createTestDb();
+  });
+  afterAll(() => db.$client.end());
+
+  async function addUser() {
+    const [user] = await db.insert(schema.users).values({ signupServiceDate: today }).returning();
+    return user;
+  }
+
+  async function addRoutine(userId: string) {
+    const [routine] = await db
+      .insert(schema.routines)
+      .values({
+        userId,
+        name: '물 마시기',
+        unit: 'count',
+        unitLabel: '잔',
+        originalTarget: 5,
+        currentTarget: 5,
+        timeSlot: 'any',
+        createdServiceDate: today,
+      })
+      .returning();
+    return routine;
+  }
+
+  const newCall = (userId: string) => ({
+    userId,
+    serviceDate: today,
+    planSnapshot: 'free' as const,
+    toneRequested: 'friendly' as const,
+    toneEffective: 'friendly' as const,
+    limitSec: 90,
+    agendaJson: {},
+  });
+
+  /** 저장이 그 제약 때문에 거부됐는지 봅니다. 다른 이유로 실패하면 테스트도 실패합니다. */
+  const rejectedBy = (constraint: string) => ({ cause: expect.objectContaining({ constraint }) as unknown });
+
+  it('마이그레이션에 코드의 모든 테이블과 컬럼이 있다', async () => {
+    expect(tables).toHaveLength(28);
+    for (const table of tables) await expect(db.select().from(table), getTableName(table)).resolves.toEqual([]);
+  });
+
+  it('사용자 데이터 테이블은 모두 탈퇴할 때 함께 지워지게 연결돼 있다', () => {
+    const notLinked = tables
+      .filter((table) => {
+        const { foreignKeys } = getTableConfig(table);
+        return !foreignKeys.some((key) => key.reference().foreignTable === schema.users && key.onDelete === 'cascade');
+      })
+      .map(getTableName);
+    // 새 테이블이 여기에 걸리면 users에 연결합니다. 사용자 데이터가 없는 테이블만 이 목록에 더합니다.
+    expect(notLinked.sort()).toEqual(['billing_records_archive', 'consent_documents', 'subscription_events', 'users']);
+  });
+
+  it('사용자를 지우면 서로 연결된 기록까지 지워지고 다른 사용자의 기록은 남는다', async () => {
+    const [user, other] = [await addUser(), await addUser()];
+    for (const { id: userId } of [user, other]) {
+      const { id: routineId } = await addRoutine(userId);
+      const [call] = await db.insert(schema.calls).values(newCall(userId)).returning();
+      await db.insert(schema.callTurns).values({ callId: call.id, turnNo: 1, userId });
+      await db
+        .insert(schema.routineCheckins)
+        .values({ userId, routineId, serviceDate: today, status: 'done', targetSnapshot: 5 });
+      const [proposal] = await db
+        .insert(schema.adjustmentProposals)
+        .values({
+          userId,
+          routineId,
+          sourceCallId: call.id,
+          serviceDate: today,
+          proposalType: schema.PROPOSAL_TYPES[0],
+          path: schema.PROPOSAL_PATHS[0],
+          evidenceJson: {},
+          expiresAt: new Date(),
+        })
+        .returning();
+      await db.insert(schema.routineAdjustments).values({
+        userId,
+        routineId,
+        proposalId: proposal.id,
+        adjustmentType: 'manual',
+        durationKind: 'permanent',
+        fromTarget: 5,
+        toTarget: 3,
+        promiseText: '세 잔만 마시기',
+        startsOn: today,
+      });
+    }
+
+    await db.delete(schema.users).where(eq(schema.users.id, user.id));
+
+    const { routines, calls, callTurns, routineCheckins, adjustmentProposals, routineAdjustments } = schema;
+    for (const table of [routines, calls, callTurns, routineCheckins, adjustmentProposals, routineAdjustments]) {
+      const rows = await db.select({ userId: table.userId }).from(table);
+      expect(rows, getTableName(table)).toEqual([{ userId: other.id }]);
+    }
+  });
+
+  it('정해 둔 값이 아니면 저장하지 않는다', async () => {
+    const values = { signupServiceDate: today, tone: 'rude' as 'gentle' };
+    await expect(db.insert(schema.users).values(values)).rejects.toMatchObject(rejectedBy('ck_users_tone'));
+  });
+
+  it('못 한 이유는 정해 둔 것만, 못 했거나 일부만 했을 때 저장한다', async () => {
+    const { id: userId } = await addUser();
+    const { id: routineId } = await addRoutine(userId);
+    const add = (status: 'done' | 'missed', reasons: string[]) =>
+      db.insert(schema.routineCheckins).values({
+        userId,
+        routineId,
+        serviceDate: today,
+        status,
+        targetSnapshot: 5,
+        reasons: reasons as (typeof schema.MISS_REASONS)[number][],
+      });
+
+    await expect(add('missed', ['bored'])).rejects.toMatchObject(rejectedBy('ck_routine_checkins_reasons'));
+    await expect(add('missed', [])).rejects.toMatchObject(rejectedBy('ck_routine_checkins_reasons'));
+    await expect(add('done', ['tired'])).rejects.toMatchObject(rejectedBy('ck_checkins_reasons'));
+    await add('missed', ['tired', 'no_time']);
+    await expect(add('missed', ['tired'])).rejects.toMatchObject(rejectedBy('uq_routine_checkins_user_routine_date'));
+  });
+
+  it('진행 중인 통화는 사용자마다 하나만 있다', async () => {
+    const { id: userId } = await addUser();
+    await db.insert(schema.calls).values(newCall(userId));
+    await expect(db.insert(schema.calls).values(newCall(userId))).rejects.toMatchObject(
+      rejectedBy('uq_calls_user_in_progress'),
+    );
+    await db.update(schema.calls).set({ status: 'ended' }).where(eq(schema.calls.userId, userId));
+    await db.insert(schema.calls).values(newCall(userId));
+  });
+
+  it('고치면 수정 시각이 바뀐다', async () => {
+    const { id } = await addUser();
+    const old = new Date('2027-01-01T00:00:00Z');
+    await db.update(schema.users).set({ updatedAt: old }).where(eq(schema.users.id, id));
+    const [updated] = await db
+      .update(schema.users)
+      .set({ callName: '웰리' })
+      .where(eq(schema.users.id, id))
+      .returning();
+    expect(updated.updatedAt).not.toEqual(old);
+  });
+});

@@ -1,0 +1,214 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  pgTable,
+  smallint,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+import { createdAt, id, oneOf, quoted, timestamptz, updatedAt } from './columns.js';
+import { users } from './users.js';
+
+export const ROUTINE_CATEGORIES = ['body', 'mind', 'sleep', 'relationship', 'hobby', 'space', 'uncategorized'] as const;
+export const ROUTINE_UNITS = ['time', 'count', 'check', 'amount', 'start'] as const;
+export const TIME_SLOTS = ['morning', 'afternoon', 'evening', 'night', 'any'] as const;
+export const ROUTINE_STATUSES = ['active', 'paused', 'deleted'] as const;
+export const REFLECTION_TYPES = ['none', 'call', 'text'] as const;
+export const WELLY_POSES = [
+  'welly_01_front',
+  'welly_02_greet',
+  'welly_03_cheer',
+  'welly_04_meditate',
+  'welly_05_sleep',
+  'welly_06_tilt',
+] as const;
+export const CHECKIN_STATUSES = [
+  'done',
+  'partial',
+  'missed',
+  'planned',
+  'unsubmitted',
+  'unconfirmed',
+  'paused',
+] as const;
+export const EFFORTS = ['easy', 'ok', 'hard'] as const;
+export const MISS_REASONS = [
+  'no_time',
+  'tired',
+  'forgot',
+  'unmotivated',
+  'schedule_changed',
+  'unknown',
+  'custom',
+] as const;
+export const CHECKIN_SOURCES = ['app', 'call', 'text', 'backfill'] as const;
+export const ROUTINE_EVENT_KINDS = ['created', 'target_changed', 'paused', 'resumed'] as const;
+
+/** 사용자 루틴 */
+export const routines = pgTable(
+  'routines',
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    catalogCode: varchar({ length: 64 }),
+    name: varchar({ length: 32 }).notNull(),
+    category: varchar({ length: 16, enum: ROUTINE_CATEGORIES }).notNull().default('uncategorized'),
+    unit: varchar({ length: 16, enum: ROUTINE_UNITS }).notNull(),
+    unitLabel: varchar({ length: 16 }),
+    originalTarget: integer().notNull(),
+    currentTarget: integer().notNull(),
+    pendingTarget: integer(),
+    pendingEffectiveDate: date(),
+    atFloorSince: date(),
+    daysOfWeek: smallint().notNull().default(127),
+    timesPerWeek: smallint().notNull().default(7),
+    pendingDaysOfWeek: smallint(),
+    timeSlot: varchar({ length: 16, enum: TIME_SLOTS }).notNull(),
+    cue: varchar({ length: 32 }),
+    whyLine: varchar({ length: 30 }),
+    isMedicationLike: boolean().notNull().default(false),
+    status: varchar({ length: 16, enum: ROUTINE_STATUSES }).notNull().default('active'),
+    pausedUntilServiceDate: date(),
+    sortOrder: smallint().notNull().default(0),
+    createdServiceDate: date().notNull(),
+    deletedAt: timestamptz(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('idx_routines_user_status').on(t.userId, t.status, t.sortOrder),
+    oneOf('ck_routines_category', t.category, ROUTINE_CATEGORIES),
+    oneOf('ck_routines_unit', t.unit, ROUTINE_UNITS),
+    check('ck_routines_original_target', sql`${t.originalTarget} >= 1`),
+    check('ck_routines_current_target', sql`${t.currentTarget} >= 1`),
+    check('ck_routines_pending_target', sql`${t.pendingTarget} >= 1`),
+    check('ck_routines_days_of_week', sql`${t.daysOfWeek} >= 1 AND ${t.daysOfWeek} <= 127`),
+    check('ck_routines_times_per_week', sql`${t.timesPerWeek} >= 1 AND ${t.timesPerWeek} <= 7`),
+    check('ck_routines_pending_days_of_week', sql`${t.pendingDaysOfWeek} >= 1 AND ${t.pendingDaysOfWeek} <= 127`),
+    oneOf('ck_routines_time_slot', t.timeSlot, TIME_SLOTS),
+    oneOf('ck_routines_status', t.status, ROUTINE_STATUSES),
+    check('ck_routines_unit_label', sql`(${t.unit} = 'check') = (${t.unitLabel} IS NULL)`),
+    check(
+      'ck_routines_check_target',
+      sql`${t.unit} <> 'check' OR (${t.originalTarget} = 1 AND ${t.currentTarget} = 1 AND ${t.pendingTarget} IS NULL)`,
+    ),
+    check(
+      'ck_routines_target_floor',
+      sql`${t.unit} <> 'time' OR (${t.originalTarget} >= 2 AND ${t.currentTarget} >= 2 AND (${t.pendingTarget} IS NULL OR ${t.pendingTarget} >= 2))`,
+    ),
+    check(
+      'ck_routines_pending',
+      sql`(${t.pendingEffectiveDate} IS NULL) = (${t.pendingTarget} IS NULL AND ${t.pendingDaysOfWeek} IS NULL)`,
+    ),
+    check('ck_routines_paused', sql`(${t.status} = 'paused') = (${t.pausedUntilServiceDate} IS NOT NULL)`),
+    check('ck_routines_deleted', sql`(${t.status} = 'deleted') = (${t.deletedAt} IS NOT NULL)`),
+  ],
+);
+
+/** 기준일별 제출·회고·오늘의 웰리 */
+export const dailySubmissions = pgTable(
+  'daily_submissions',
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    serviceDate: date().notNull(),
+    submittedAt: timestamptz(),
+    clientRecordedAt: timestamptz(),
+    reflectionType: varchar({ length: 16, enum: REFLECTION_TYPES }).notNull().default('none'),
+    reflectedAt: timestamptz(),
+    conditionScore: smallint(),
+    conditionWord: varchar({ length: 32 }),
+    wellyLine: varchar({ length: 60 }),
+    wellyPoseCode: varchar({ length: 24, enum: WELLY_POSES }),
+    sceneKeyword: varchar({ length: 8 }),
+    calendarBusyTomorrow: boolean(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('uq_daily_submissions_user_date').on(t.userId, t.serviceDate),
+    oneOf('ck_daily_submissions_reflection_type', t.reflectionType, REFLECTION_TYPES),
+    check('ck_daily_submissions_condition_score', sql`${t.conditionScore} BETWEEN 1 AND 5`),
+    oneOf('ck_daily_submissions_welly_pose_code', t.wellyPoseCode, WELLY_POSES),
+    check('ck_daily_submissions_reflected', sql`(${t.reflectionType} = 'none') = (${t.reflectedAt} IS NULL)`),
+  ],
+);
+
+/** 기준일×루틴별 이행 결과 */
+export const routineCheckins = pgTable(
+  'routine_checkins',
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    routineId: uuid()
+      .notNull()
+      .references(() => routines.id),
+    serviceDate: date().notNull(),
+    status: varchar({ length: 16, enum: CHECKIN_STATUSES }).notNull(),
+    targetSnapshot: integer().notNull(),
+    effort: varchar({ length: 8, enum: EFFORTS }),
+    reasons: varchar({ length: 32, enum: MISS_REASONS }).array(),
+    reasonText: varchar({ length: 30 }),
+    source: varchar({ length: 16, enum: CHECKIN_SOURCES }).notNull().default('app'),
+    isExtra: boolean().notNull().default(false),
+    clientRecordedAt: timestamptz(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('uq_routine_checkins_user_routine_date').on(t.userId, t.routineId, t.serviceDate),
+    index('idx_routine_checkins_routine_date').on(t.routineId, t.serviceDate.desc().nullsFirst()),
+    index('idx_routine_checkins_user_date').on(t.userId, t.serviceDate.desc().nullsFirst()),
+    index('idx_routine_checkins_planned_date')
+      .on(t.serviceDate)
+      .where(sql`${t.status} = 'planned'`),
+    oneOf('ck_routine_checkins_status', t.status, CHECKIN_STATUSES),
+    check('ck_routine_checkins_target_snapshot', sql`${t.targetSnapshot} >= 1`),
+    oneOf('ck_routine_checkins_effort', t.effort, EFFORTS),
+    check(
+      'ck_routine_checkins_reasons',
+      sql`cardinality(${t.reasons}) between 1 and 7 and ${t.reasons} <@ array[${quoted(MISS_REASONS)}]::varchar[]`,
+    ),
+    oneOf('ck_routine_checkins_source', t.source, CHECKIN_SOURCES),
+    check('ck_checkins_effort', sql`${t.effort} IS NULL OR ${t.status} = 'done'`),
+    check(
+      'ck_checkins_reasons',
+      sql`(${t.reasons} IS NULL AND ${t.reasonText} IS NULL) OR ${t.status} IN ('partial','missed')`,
+    ),
+  ],
+);
+
+/** 루틴 변경 이력 */
+export const routineEvents = pgTable(
+  'routine_events',
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    routineId: uuid()
+      .notNull()
+      .references(() => routines.id, { onDelete: 'cascade' }),
+    kind: varchar({ length: 16, enum: ROUTINE_EVENT_KINDS }).notNull(),
+    fromValue: integer(),
+    toValue: integer(),
+    serviceDate: date().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('idx_routine_events_user_routine_date').on(t.userId, t.routineId, t.serviceDate),
+    index('idx_routine_events_routine').on(t.routineId),
+    oneOf('ck_routine_events_kind', t.kind, ROUTINE_EVENT_KINDS),
+  ],
+);
