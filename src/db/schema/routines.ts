@@ -3,10 +3,12 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   pgTable,
   smallint,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -81,6 +83,8 @@ export const routines = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    // 루틴에 딸린 기록이 (routine_id, user_id)로 연결해, 다른 사용자의 루틴을 가리키지 못하게 합니다.
+    unique('uq_routines_id_user').on(t.id, t.userId),
     index('idx_routines_user_status').on(t.userId, t.status, t.createdAt),
     oneOf('ck_routines_category', t.category, ROUTINE_CATEGORIES),
     oneOf('ck_routines_unit', t.unit, ROUTINE_UNITS),
@@ -147,9 +151,7 @@ export const routineCheckins = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    routineId: uuid()
-      .notNull()
-      .references(() => routines.id),
+    routineId: uuid().notNull(),
     serviceDate: date().notNull(),
     status: varchar({ length: 16, enum: CHECKIN_STATUSES }).notNull(),
     targetSnapshot: integer().notNull(),
@@ -162,6 +164,11 @@ export const routineCheckins = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    foreignKey({
+      name: 'fk_routine_checkins_routine',
+      columns: [t.routineId, t.userId],
+      foreignColumns: [routines.id, routines.userId],
+    }),
     uniqueIndex('uq_routine_checkins_user_routine_date').on(t.userId, t.routineId, t.serviceDate),
     index('idx_routine_checkins_routine_date').on(t.routineId, t.serviceDate.desc().nullsFirst()),
     index('idx_routine_checkins_user_date').on(t.userId, t.serviceDate.desc().nullsFirst()),
@@ -195,9 +202,7 @@ export const routineEvents = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    routineId: uuid()
-      .notNull()
-      .references(() => routines.id, { onDelete: 'cascade' }),
+    routineId: uuid().notNull(),
     kind: varchar({ length: 16, enum: ROUTINE_EVENT_KINDS }).notNull(),
     fromValue: integer(),
     toValue: integer(),
@@ -205,6 +210,11 @@ export const routineEvents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    foreignKey({
+      name: 'fk_routine_events_routine',
+      columns: [t.routineId, t.userId],
+      foreignColumns: [routines.id, routines.userId],
+    }).onDelete('cascade'),
     index('idx_routine_events_user_routine_date').on(t.userId, t.routineId, t.serviceDate),
     index('idx_routine_events_routine').on(t.routineId),
     oneOf('ck_routine_events_kind', t.kind, ROUTINE_EVENT_KINDS),

@@ -1,5 +1,5 @@
 {
-  "id": "6cf2cda9-efcd-4a10-bf19-1872c3b677d1",
+  "id": "839fdf6b-85d7-46e5-9938-2c4e53278d7c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1064,15 +1064,17 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "routine_checkins_routine_id_routines_id_fk": {
-          "name": "routine_checkins_routine_id_routines_id_fk",
+        "fk_routine_checkins_routine": {
+          "name": "fk_routine_checkins_routine",
           "tableFrom": "routine_checkins",
           "tableTo": "routines",
           "columnsFrom": [
-            "routine_id"
+            "routine_id",
+            "user_id"
           ],
           "columnsTo": [
-            "id"
+            "id",
+            "user_id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -1226,15 +1228,17 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "routine_events_routine_id_routines_id_fk": {
-          "name": "routine_events_routine_id_routines_id_fk",
+        "fk_routine_events_routine": {
+          "name": "fk_routine_events_routine",
           "tableFrom": "routine_events",
           "tableTo": "routines",
           "columnsFrom": [
-            "routine_id"
+            "routine_id",
+            "user_id"
           ],
           "columnsTo": [
-            "id"
+            "id",
+            "user_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -1446,7 +1450,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "uq_routines_id_user": {
+          "name": "uq_routines_id_user",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "user_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "ck_routines_category": {
@@ -2601,19 +2614,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "adjustment_proposals_routine_id_routines_id_fk": {
-          "name": "adjustment_proposals_routine_id_routines_id_fk",
-          "tableFrom": "adjustment_proposals",
-          "tableTo": "routines",
-          "columnsFrom": [
-            "routine_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "adjustment_proposals_source_call_id_calls_id_fk": {
           "name": "adjustment_proposals_source_call_id_calls_id_fk",
           "tableFrom": "adjustment_proposals",
@@ -2625,6 +2625,21 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "fk_adjustment_proposals_routine": {
+          "name": "fk_adjustment_proposals_routine",
+          "tableFrom": "adjustment_proposals",
+          "tableTo": "routines",
+          "columnsFrom": [
+            "routine_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -2879,19 +2894,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "routine_adjustments_routine_id_routines_id_fk": {
-          "name": "routine_adjustments_routine_id_routines_id_fk",
-          "tableFrom": "routine_adjustments",
-          "tableTo": "routines",
-          "columnsFrom": [
-            "routine_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "routine_adjustments_proposal_id_adjustment_proposals_id_fk": {
           "name": "routine_adjustments_proposal_id_adjustment_proposals_id_fk",
           "tableFrom": "routine_adjustments",
@@ -2903,6 +2905,21 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "fk_routine_adjustments_routine": {
+          "name": "fk_routine_adjustments_routine",
+          "tableFrom": "routine_adjustments",
+          "tableTo": "routines",
+          "columnsFrom": [
+            "routine_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

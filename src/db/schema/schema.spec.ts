@@ -122,7 +122,7 @@ describe('DB 테이블', () => {
     const { userConsents } = schema;
     const consent = { userId, documentVersion: 'v1', actedAt: new Date('2027-01-04T00:00:00Z') };
     await db.insert(userConsents).values({ ...consent, consentType: 'terms', granted: true });
-    // 처리 시각이 같아도 나중에 저장한 줄이 최신입니다.
+    // 같은 연결에서는 처리 시각이 같아도 나중에 저장한 줄이 최신입니다.
     await db.insert(userConsents).values({ ...consent, consentType: 'marketing_push', granted: true });
     await db.insert(userConsents).values({ ...consent, consentType: 'marketing_push', granted: false });
 
@@ -235,6 +235,39 @@ describe('DB 테이블', () => {
         .values({ userId, provider, providerUserId: 'apple-user', appleRefreshToken: 'x' });
     await add('apple');
     await expect(add('kakao')).rejects.toMatchObject(rejectedBy('ck_user_identities_apple_refresh_token'));
+  });
+
+  it('루틴에 딸린 기록은 다른 사용자의 루틴에 연결할 수 없다', async () => {
+    const [owner, other] = [await addUser(), await addUser()];
+    const { id: routineId } = await addRoutine(owner.id);
+    const row = { userId: other.id, routineId };
+
+    await expect(
+      db.insert(schema.routineCheckins).values({ ...row, serviceDate: today, status: 'done', targetSnapshot: 5 }),
+    ).rejects.toMatchObject(rejectedBy('fk_routine_checkins_routine'));
+    await expect(
+      db.insert(schema.routineEvents).values({ ...row, kind: 'created', toValue: 5, serviceDate: today }),
+    ).rejects.toMatchObject(rejectedBy('fk_routine_events_routine'));
+    await expect(
+      db.insert(schema.adjustmentProposals).values({
+        ...row,
+        serviceDate: today,
+        proposalType: 'down',
+        path: 'immediate',
+        expiresAt: new Date(),
+      }),
+    ).rejects.toMatchObject(rejectedBy('fk_adjustment_proposals_routine'));
+    await expect(
+      db.insert(schema.routineAdjustments).values({
+        ...row,
+        adjustmentType: 'manual',
+        durationKind: 'permanent',
+        fromTarget: 5,
+        toTarget: 3,
+        promiseText: '세 잔만 마시기',
+        startsOn: today,
+      }),
+    ).rejects.toMatchObject(rejectedBy('fk_routine_adjustments_routine'));
   });
 
   it('반복 요일을 바꿔도 지난 날의 요일을 이력으로 되짚을 수 있다', async () => {

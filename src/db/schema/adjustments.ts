@@ -1,5 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { check, date, index, integer, pgTable, smallint, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  smallint,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 import { createdAt, id, oneOf, timestamptz, updatedAt } from './columns.js';
 import { calls } from './calls.js';
 import { MISS_REASONS, routines } from './routines.js';
@@ -36,9 +47,7 @@ export const adjustmentProposals = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    routineId: uuid()
-      .notNull()
-      .references(() => routines.id, { onDelete: 'cascade' }),
+    routineId: uuid().notNull(),
     sourceCallId: uuid().references(() => calls.id, { onDelete: 'set null' }),
     serviceDate: date().notNull(),
     proposalType: varchar({ length: 16, enum: PROPOSAL_TYPES }).notNull(),
@@ -57,6 +66,11 @@ export const adjustmentProposals = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    foreignKey({
+      name: 'fk_adjustment_proposals_routine',
+      columns: [t.routineId, t.userId],
+      foreignColumns: [routines.id, routines.userId],
+    }).onDelete('cascade'),
     index('idx_proposals_user_status').on(t.userId, t.status, t.expiresAt),
     index('idx_proposals_cooldown')
       .on(t.userId, t.routineId, t.proposalType, t.decidedServiceDate.desc().nullsFirst())
@@ -85,9 +99,7 @@ export const routineAdjustments = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    routineId: uuid()
-      .notNull()
-      .references(() => routines.id, { onDelete: 'cascade' }),
+    routineId: uuid().notNull(),
     proposalId: uuid().references(() => adjustmentProposals.id, { onDelete: 'set null' }),
     adjustmentType: varchar({ length: 24, enum: ADJUSTMENT_TYPES }).notNull(),
     durationKind: varchar({ length: 16, enum: DURATION_KINDS }).notNull(),
@@ -103,6 +115,11 @@ export const routineAdjustments = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    foreignKey({
+      name: 'fk_routine_adjustments_routine',
+      columns: [t.routineId, t.userId],
+      foreignColumns: [routines.id, routines.userId],
+    }).onDelete('cascade'),
     uniqueIndex('uq_routine_adjustments_proposal')
       .on(t.proposalId)
       .where(sql`${t.proposalId} IS NOT NULL`),

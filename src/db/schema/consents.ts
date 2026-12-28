@@ -51,7 +51,8 @@ export const userConsents = pgTable(
       columns: [t.consentType, t.documentVersion],
       foreignColumns: [consentDocuments.consentType, consentDocuments.version],
     }),
-    // 처리 시각이 같으면 나중에 만든 줄(id가 큰 줄)이 최신입니다.
+    // 처리 시각까지 같으면 id가 큰 줄을 고릅니다. 나중에 만든 줄의 id가 크다는 보장은 같은 DB 연결 안에서만 있으므로,
+    // 동의를 저장할 때는 같은 사용자의 요청을 한 번에 하나씩 처리하고 처리 시각이 이전 줄보다 늦게 해야 합니다.
     index('idx_user_consents_latest').on(
       t.userId,
       t.consentType,
