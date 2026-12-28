@@ -1370,13 +1370,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sort_order": {
-          "name": "sort_order",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "created_service_date": {
           "name": "created_service_date",
           "type": "date",
@@ -1421,7 +1414,7 @@
               "nulls": "last"
             },
             {
-              "expression": "sort_order",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2837,18 +2830,6 @@
         "end_notice_shown_on": {
           "name": "end_notice_shown_on",
           "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "effect_checked_at": {
-          "name": "effect_checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reverted_at": {
-          "name": "reverted_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

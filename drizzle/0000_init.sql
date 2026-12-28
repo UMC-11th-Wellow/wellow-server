@@ -158,7 +158,6 @@ CREATE TABLE "routines" (
 	"is_medication_like" boolean DEFAULT false NOT NULL,
 	"status" varchar(16) DEFAULT 'active' NOT NULL,
 	"paused_until_service_date" date,
-	"sort_order" smallint DEFAULT 0 NOT NULL,
 	"created_service_date" date NOT NULL,
 	"deleted_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -338,8 +337,6 @@ CREATE TABLE "routine_adjustments" (
 	"ends_on" date,
 	"status" varchar(16) DEFAULT 'scheduled' NOT NULL,
 	"end_notice_shown_on" date,
-	"effect_checked_at" timestamp with time zone,
-	"reverted_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "ck_routine_adjustments_adjustment_type" CHECK ("routine_adjustments"."adjustment_type" in ('immediate', 'cumulative', 'repeated_reason', 'direct_too_high', 'calendar_tomorrow', 'manual', 'raise')),
@@ -555,7 +552,7 @@ CREATE INDEX "idx_routine_checkins_user_date" ON "routine_checkins" USING btree 
 CREATE INDEX "idx_routine_checkins_planned_date" ON "routine_checkins" USING btree ("service_date") WHERE "routine_checkins"."status" = 'planned';--> statement-breakpoint
 CREATE INDEX "idx_routine_events_user_routine_date" ON "routine_events" USING btree ("user_id","routine_id","service_date");--> statement-breakpoint
 CREATE INDEX "idx_routine_events_routine" ON "routine_events" USING btree ("routine_id");--> statement-breakpoint
-CREATE INDEX "idx_routines_user_status" ON "routines" USING btree ("user_id","status","sort_order");--> statement-breakpoint
+CREATE INDEX "idx_routines_user_status" ON "routines" USING btree ("user_id","status","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_call_transcripts_call_seq" ON "call_transcripts" USING btree ("call_id","seq");--> statement-breakpoint
 CREATE INDEX "idx_call_transcripts_expires" ON "call_transcripts" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "idx_call_transcripts_user" ON "call_transcripts" USING btree ("user_id");--> statement-breakpoint

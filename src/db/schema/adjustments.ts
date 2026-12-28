@@ -90,8 +90,6 @@ export const routineAdjustments = pgTable(
     endsOn: date(),
     status: varchar({ length: 16, enum: ADJUSTMENT_STATUSES }).notNull().default('scheduled'),
     endNoticeShownOn: date(),
-    effectCheckedAt: timestamptz(),
-    revertedAt: timestamptz(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
