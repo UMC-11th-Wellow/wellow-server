@@ -70,9 +70,14 @@ function codeOf(status: number): ErrorCode {
 
 /** 오류 메시지에는 SQL 값이나 토큰이 섞일 수 있어 이름, DB 오류 코드, 코드 위치만 남깁니다. */
 export function describeError(exception: unknown): string {
-  const stack = exception instanceof Error ? exception.stack : undefined;
-  const frames = stack?.split('\n').filter((line) => /^\s+at /.test(line)) ?? [];
-  return [errorSummary(exception), ...frames].join('\n');
+  return [errorSummary(exception), ...codeLocations(exception)].join('\n');
+}
+
+/** 메시지 안에도 `at …`처럼 보이는 줄이 있을 수 있어 메시지를 먼저 뺍니다. 뺄 수 없으면 위치를 남기지 않습니다. */
+export function codeLocations(exception: unknown): string[] {
+  if (!(exception instanceof Error) || !exception.stack?.includes(exception.message)) return [];
+  const withoutMessage = exception.stack.replace(exception.message, () => '');
+  return withoutMessage.split('\n').filter((line) => /^\s+at /.test(line));
 }
 
 /** 오류의 이름과 DB 오류 코드. 예: `Error 23505` */

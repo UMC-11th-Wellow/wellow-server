@@ -53,10 +53,18 @@ describe('ErrorFilter', () => {
   });
 
   it('예상 못 한 오류의 내용은 응답과 로그에 남기지 않는다', () => {
-    const { status, body } = handle(new Error('insert into users values (secret)'));
+    const { status, body } = handle(new Error('insert into users values (secret)\n    at secret (/secret.js:1:2)'));
     expect(status).toBe(500);
     expect(JSON.stringify([body, log.mock.calls])).not.toContain('secret');
     expect(log).toHaveBeenCalledOnce();
+    expect(String(log.mock.calls[0][0])).toContain('errors.spec');
+  });
+
+  it('메시지가 나중에 바뀌어 떼어 낼 수 없으면 코드 위치를 남기지 않는다', () => {
+    const error = new Error('first\n    at secret (/secret.js:1:2)');
+    error.message = 'changed';
+    handle(error);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('secret');
   });
 
   it('요청이 잘못된 오류도 requestId로 로그에서 찾을 수 있고, 세부 내용은 로그에 남기지 않는다', () => {

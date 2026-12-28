@@ -15,7 +15,11 @@ class FailController {
   @Post('db/:id')
   db() {
     const cause = Object.assign(new Error('Key (email)=(secret) already exists'), { code: '23505', detail: 'secret' });
-    throw new DrizzleQueryError('insert into users values ($1)', ['secret'], cause);
+    throw new DrizzleQueryError(
+      'insert into users values ($1)',
+      ['meet at secret\n    at secret (/secret.js:1:2)'],
+      cause,
+    );
   }
 
   @Get('known/:kind')
