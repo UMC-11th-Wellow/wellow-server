@@ -24,11 +24,77 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: corepack enable
-      - run: cp .env.example .env
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      - name: 실제 DB에 연결해 서버 띄워 보기
+      - uses: docker/setup-buildx-action@v4
+      - name: 이미지 만들기
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: wellow-server-dev:current
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: 배포 설정 그대로 실제 DB에 연결해 띄워 보기
+        working-directory: deploy
         run: |
-          docker compose up -d --wait
-          pnpm start &
-          curl --fail --silent --show-error --max-time 15 --retry 10 --retry-delay 1 --retry-connrefused http://localhost:3000/v1/health
+          cp .env.example .env
+          docker compose run --rm migrate
+          docker compose up -d --wait api || { docker compose logs api; exit 1; }
+
+  # develop에 병합된 커밋만 이미지로 올립니다. 아래 deploy가 개발 서버에 알려 배포합니다(deploy/README.md).
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: publish
+      # 기본값은 기다리던 작업을 취소하므로, 연달아 병합해도 최신 커밋이 취소되지 않게 모두 기다립니다.
+      queue: max
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: 최신 develop인지 확인
+        # 연달아 병합하면 이전 커밋이 나중에 끝나 새 이미지를 덮어쓸 수 있습니다. 그때는 올리지 않습니다.
+        id: latest
+        run: |
+          head="$(git ls-remote origin refs/heads/develop | cut -f1)"
+          [[ -n "$head" ]]
+          if [[ "$head" == "$GITHUB_SHA" ]]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "더 새 커밋이 있어 건너뜁니다."; fi
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - if: steps.latest.outputs.ok == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/umc-11th-wellow/wellow-server:develop
+            ghcr.io/umc-11th-wellow/wellow-server:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.title=wellow-server
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+
+  # 개발 서버의 실행기가 받아 신호를 남기고, 배포와 정상 확인이 끝날 때까지 기다려 결과를 보여 줍니다.
+  deploy:
+    needs: publish
+    runs-on: wellow-dev
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - name: 배포하고 결과 기다리기
+        run: |
+          touch /trigger/deploy
+          while [ -e /trigger/deploy ]; do sleep 1; done
+          while [ ! -e /result/status ]; do sleep 1; done
+          cat /result/status
+          [ "$(head -n 1 /result/status)" = ok ]
