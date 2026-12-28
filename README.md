@@ -16,6 +16,7 @@ pnpm dev
 
 - 상태 확인: http://localhost:3000/v1/health
 - API 문서: http://localhost:3000/docs (`.env`에 `DEV_TOOLS=true`일 때)
+- 개발 서버: https://dev.wellow.kro.kr/docs (`develop`에 병합하면 자동 배포)
 
 ## 명령어
 
@@ -32,6 +33,7 @@ pnpm dev
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): 이슈, 브랜치, 커밋, PR, 릴리즈
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md): 코드 컨벤션
+- [deploy/README.md](deploy/README.md): 개발 서버 배포
 - [AGENTS.md](AGENTS.md): AI 도구 작업 지침
 
 앱 저장소는 [wellow-app](https://github.com/UMC-11th-Wellow/wellow-app)입니다.

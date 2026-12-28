@@ -116,6 +116,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 3. `pnpm db:migrate`로 적용합니다.
 
 - `develop`에 병합한 마이그레이션 파일은 고치거나 지우지 않습니다.
+- 배포할 때 서버보다 먼저 적용되고 자동으로 되돌리지 않습니다. 바로 전 버전 서버도 돌 수 있게 만듭니다.
 - 컬럼 삭제와 이름 변경은 두 번에 나눕니다. 새 컬럼을 먼저 추가해 배포하고, 옛 컬럼은 다음 배포에서 지웁니다.
 - 사용자 데이터 쿼리에는 항상 `userId` 조건을 넣습니다.
 - 사용자 데이터 테이블은 `users`에 `ON DELETE CASCADE`로 연결해 탈퇴할 때 함께 지워지게 합니다.
@@ -130,7 +131,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 
 ## 9. 환경 변수와 외부 서비스
 
-- 환경 변수는 `src/config/env.ts`에서만 읽습니다. 새 변수는 `EnvSchema`와 `.env.example`에 함께 추가합니다.
+- 환경 변수는 `src/config/env.ts`에서만 읽습니다. 새 변수는 `EnvSchema`, `.env.example`, `deploy/.env.example`에 함께 추가합니다.
 - `DEV_TOOLS=true`는 API 문서(`/docs`)를 열고 `localhost` 웹 화면의 호출을 허용합니다. 개발용이며 운영 서버에서는 켜지 않습니다.
 - LLM, 음성, 푸시, 결제 같은 외부 서비스는 인터페이스 하나에 실제 구현과 가짜 구현을 둡니다.
 - 유료 API의 실제 구현은 `PROVIDERS=real`과 `ALLOW_PAID_APIS=1`이 둘 다 있을 때만 씁니다.
