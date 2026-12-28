@@ -15,7 +15,7 @@ import {
 import { createdAt, id, oneOf, timestamptz, updatedAt } from './columns.js';
 import { users } from './users.js';
 
-export const STORES = ['apple', 'google'] as const;
+export const STORES = ['apple'] as const;
 export const SUBSCRIPTION_STATUSES = [
   'active',
   'canceled_pending_expiry',

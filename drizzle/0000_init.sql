@@ -432,7 +432,7 @@ CREATE TABLE "billing_records_archive" (
 	"retain_until" date NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "uq_billing_records_archive_transaction_id" UNIQUE("transaction_id"),
-	CONSTRAINT "ck_billing_records_archive_store" CHECK ("billing_records_archive"."store" in ('apple', 'google')),
+	CONSTRAINT "ck_billing_records_archive_store" CHECK ("billing_records_archive"."store" in ('apple')),
 	CONSTRAINT "ck_billing_records_archive_amount" CHECK ("billing_records_archive"."amount" >= 0),
 	CONSTRAINT "ck_billing_records_archive_kind" CHECK ("billing_records_archive"."kind" in ('purchase', 'renewal'))
 );
@@ -489,7 +489,7 @@ CREATE TABLE "subscriptions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "uq_subscriptions_original_transaction_id" UNIQUE("original_transaction_id"),
-	CONSTRAINT "ck_subscriptions_store" CHECK ("subscriptions"."store" in ('apple', 'google')),
+	CONSTRAINT "ck_subscriptions_store" CHECK ("subscriptions"."store" in ('apple')),
 	CONSTRAINT "ck_subscriptions_status" CHECK ("subscriptions"."status" in ('active', 'canceled_pending_expiry', 'expired', 'billing_retry', 'grace_period', 'revoked')),
 	CONSTRAINT "ck_subscriptions_environment" CHECK ("subscriptions"."environment" in ('Production', 'Sandbox')),
 	CONSTRAINT "ck_subscriptions_grace" CHECK ("subscriptions"."status" <> 'grace_period' OR "subscriptions"."grace_period_ends_at" IS NOT NULL),

@@ -3857,7 +3857,7 @@
       "checkConstraints": {
         "ck_billing_records_archive_store": {
           "name": "ck_billing_records_archive_store",
-          "value": "\"billing_records_archive\".\"store\" in ('apple', 'google')"
+          "value": "\"billing_records_archive\".\"store\" in ('apple')"
         },
         "ck_billing_records_archive_amount": {
           "name": "ck_billing_records_archive_amount",
@@ -4342,7 +4342,7 @@
       "checkConstraints": {
         "ck_subscriptions_store": {
           "name": "ck_subscriptions_store",
-          "value": "\"subscriptions\".\"store\" in ('apple', 'google')"
+          "value": "\"subscriptions\".\"store\" in ('apple')"
         },
         "ck_subscriptions_status": {
           "name": "ck_subscriptions_status",
