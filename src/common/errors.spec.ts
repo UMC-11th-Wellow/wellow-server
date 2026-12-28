@@ -60,11 +60,25 @@ describe('ErrorFilter', () => {
     expect(String(log.mock.calls[0][0])).toContain('errors.spec');
   });
 
-  it('메시지가 나중에 바뀌어 떼어 낼 수 없으면 코드 위치를 남기지 않는다', () => {
+  it.each(['changed', '', 'secret'])('메시지가 나중에 %j로 바뀌면 코드 위치를 남기지 않는다', (message) => {
     const error = new Error('first\n    at secret (/secret.js:1:2)');
-    error.message = 'changed';
+    // 스택은 처음 읽을 때 만들어지므로, 원래 메시지가 들어가게 먼저 읽습니다.
+    expect(error.stack).toContain('secret');
+    error.message = message;
     handle(error);
-    expect(JSON.stringify(log.mock.calls)).not.toContain('secret');
+    expect(log).toHaveBeenCalledExactlyOnceWith('req-1 GET /v1/routines 500 INTERNAL_ERROR\nError');
+  });
+
+  it('메시지가 없는 오류도 코드 위치를 남긴다', () => {
+    // 테스트 도구는 스택 모양을 조금 바꾸므로 Node가 만드는 모양을 직접 넣습니다.
+    handle(Object.assign(new TypeError(), { stack: 'TypeError\n    at run (/app/routine.js:1:2)' }));
+    expect(String(log.mock.calls[0][0])).toContain('TypeError\n    at run (/app/routine.js:1:2)');
+  });
+
+  it('오류의 원인이 서로를 가리켜도 멈추지 않는다', () => {
+    const error = new Error('a');
+    error.cause = new Error('b', { cause: error });
+    expect(handle(error).status).toBe(500);
   });
 
   it('요청이 잘못된 오류도 requestId로 로그에서 찾을 수 있고, 세부 내용은 로그에 남기지 않는다', () => {

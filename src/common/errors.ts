@@ -73,11 +73,20 @@ export function describeError(exception: unknown): string {
   return [errorSummary(exception), ...codeLocations(exception)].join('\n');
 }
 
-/** 메시지 안에도 `at …`처럼 보이는 줄이 있을 수 있어 메시지를 먼저 뺍니다. 뺄 수 없으면 위치를 남기지 않습니다. */
+/**
+ * 메시지 안에도 `at …`처럼 보이는 줄이 있을 수 있어 메시지를 먼저 뺍니다.
+ * 스택이 `이름: 메시지` 바로 다음에 코드 위치가 오는 모양이 아니면 메시지가 바뀐 것일 수 있어 위치를 남기지 않습니다.
+ */
 export function codeLocations(exception: unknown): string[] {
-  if (!(exception instanceof Error) || !exception.stack?.includes(exception.message)) return [];
-  const withoutMessage = exception.stack.replace(exception.message, () => '');
-  return withoutMessage.split('\n').filter((line) => /^\s+at /.test(line));
+  if (!(exception instanceof Error) || !exception.stack) return [];
+  const { message, stack } = exception;
+  const name = /^[\w$.]+(?: \[\w+\])?/.exec(stack)?.[0] ?? '';
+  const header = message ? `${name}: ${message}` : name;
+  if (!name || !stack.startsWith(`${header}\n    at `)) return [];
+  return stack
+    .slice(header.length)
+    .split('\n')
+    .filter((line) => /^\s+at /.test(line));
 }
 
 /** 오류의 이름과 DB 오류 코드. 예: `Error 23505` */
@@ -85,7 +94,8 @@ export function errorSummary(exception: unknown): string {
   if (!(exception instanceof Error)) return typeof exception;
   // DB 오류는 여러 겹으로 감싸여 오므로 가장 안쪽 원인의 코드를 찾습니다.
   let cause: Error = exception;
-  while (cause.cause instanceof Error) cause = cause.cause;
+  // 원인이 서로를 가리켜도 끝나도록 깊이를 제한합니다.
+  for (let depth = 0; depth < 10 && cause.cause instanceof Error; depth++) cause = cause.cause;
   const { code } = cause as { code?: unknown };
   return `${exception.name} ${typeof code === 'string' ? code : ''}`.trim();
 }
