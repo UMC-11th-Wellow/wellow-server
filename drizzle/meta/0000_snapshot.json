@@ -3846,12 +3846,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "billing_period": {
-          "name": "billing_period",
-          "type": "varchar(8)",
-          "primaryKey": false,
-          "notNull": true
-        },
         "amount": {
           "name": "amount",
           "type": "numeric(12, 2)",
@@ -3929,10 +3923,6 @@
         "ck_billing_records_archive_store": {
           "name": "ck_billing_records_archive_store",
           "value": "\"billing_records_archive\".\"store\" in ('apple', 'google')"
-        },
-        "ck_billing_records_archive_billing_period": {
-          "name": "ck_billing_records_archive_billing_period",
-          "value": "\"billing_records_archive\".\"billing_period\" in ('monthly', 'yearly')"
         },
         "ck_billing_records_archive_amount": {
           "name": "ck_billing_records_archive_amount",
@@ -4113,12 +4103,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "billing_period": {
-          "name": "billing_period",
-          "type": "varchar(8)",
-          "primaryKey": false,
-          "notNull": true
-        },
         "kind": {
           "name": "kind",
           "type": "varchar(16)",
@@ -4139,12 +4123,6 @@
         },
         "purchased_at": {
           "name": "purchased_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period_end_at": {
-          "name": "period_end_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
@@ -4247,10 +4225,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "ck_subscription_transactions_billing_period": {
-          "name": "ck_subscription_transactions_billing_period",
-          "value": "\"subscription_transactions\".\"billing_period\" in ('monthly', 'yearly')"
-        },
         "ck_subscription_transactions_kind": {
           "name": "ck_subscription_transactions_kind",
           "value": "\"subscription_transactions\".\"kind\" in ('purchase', 'renewal')"
@@ -4292,12 +4266,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "latest_transaction_id": {
-          "name": "latest_transaction_id",
-          "type": "varchar(128)",
-          "primaryKey": false,
-          "notNull": true
-        },
         "last_event_signed_at": {
           "name": "last_event_signed_at",
           "type": "timestamp with time zone",
@@ -4307,12 +4275,6 @@
         "product_id": {
           "name": "product_id",
           "type": "varchar(128)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "billing_period": {
-          "name": "billing_period",
-          "type": "varchar(8)",
           "primaryKey": false,
           "notNull": true
         },
@@ -4335,23 +4297,11 @@
           "notNull": true,
           "default": true
         },
-        "current_period_start_at": {
-          "name": "current_period_start_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
         "current_period_end_at": {
           "name": "current_period_end_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
-        },
-        "canceled_at": {
-          "name": "canceled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "billing_failed_at": {
           "name": "billing_failed_at",
@@ -4383,13 +4333,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'Production'"
-        },
-        "last_verified_at": {
-          "name": "last_verified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         },
         "created_at": {
           "name": "created_at",
@@ -4465,10 +4408,6 @@
         "ck_subscriptions_store": {
           "name": "ck_subscriptions_store",
           "value": "\"subscriptions\".\"store\" in ('apple', 'google')"
-        },
-        "ck_subscriptions_billing_period": {
-          "name": "ck_subscriptions_billing_period",
-          "value": "\"subscriptions\".\"billing_period\" in ('monthly', 'yearly')"
         },
         "ck_subscriptions_status": {
           "name": "ck_subscriptions_status",
