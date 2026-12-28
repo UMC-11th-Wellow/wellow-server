@@ -59,5 +59,6 @@ https://dev.wellow.kro.kr {
 | 자동 배포 멈추기·다시 켜기 | `docker compose stop deployer` · `docker compose start deployer` |
 | 놓친 신호 다시 확인 | `docker compose restart deployer` (또는 GitHub Actions에서 `deploy` 작업 다시 실행) |
 | 실패한 이미지 다시 시도 | `rm .last-image && docker compose restart deployer` |
+| DB 비밀번호 바꾸기 | `docker compose exec db psql -U wellow -c '\password'`로 DB에서 먼저 바꾸고, `.env`의 `DB_PASSWORD`도 같은 값으로 고친 뒤 아래 명령으로 적용합니다. `.env`만 바꾸면 API가 DB에 접속하지 못합니다. 그때는 `.env`를 이전 값으로 되돌려 다시 적용합니다. |
 | `.env`를 바꾼 뒤 적용 | `docker compose exec deployer flock .lock docker compose up -d --wait api` (배포 중이면 끝난 뒤 적용) |
 | `EDGE_PROXY`를 바꾼 뒤 적용 | `docker compose up -d deployer` |
