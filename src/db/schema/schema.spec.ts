@@ -110,6 +110,12 @@ describe('DB 테이블', () => {
     }
   });
 
+  it('ID는 만든 순서대로 커지는 UUID v7이다', async () => {
+    const ids = [(await addUser()).id, (await addUser()).id, (await addUser()).id];
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
+    expect(ids).toEqual([...ids].sort());
+  });
+
   it('정해 둔 값이 아니면 저장하지 않는다', async () => {
     const values = { signupServiceDate: today, tone: 'rude' as 'gentle' };
     await expect(db.insert(schema.users).values(values)).rejects.toMatchObject(rejectedBy('ck_users_tone'));

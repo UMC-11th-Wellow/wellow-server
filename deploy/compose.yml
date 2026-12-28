@@ -41,14 +41,14 @@ services:
 
   db:
     <<: *common
-    image: postgres:16
+    image: postgres:18
     mem_limit: 512m
     environment:
       POSTGRES_USER: wellow
       POSTGRES_PASSWORD: ${DB_PASSWORD:?.env에 DB_PASSWORD 필요}
       POSTGRES_DB: wellow
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata18:/var/lib/postgresql
     healthcheck:
       test: ['CMD', 'pg_isready', '-U', 'wellow', '-d', 'wellow']
       interval: 5s
@@ -81,4 +81,4 @@ networks:
     internal: true
 
 volumes:
-  pgdata:
+  pgdata18:

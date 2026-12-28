@@ -4,7 +4,11 @@ import { check, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // 여러 테이블이 함께 쓰는 컬럼과 제약입니다.
 
-export const id = () => uuid().primaryKey().defaultRandom();
+// 만든 시간순으로 정렬되는 UUID v7이라 기록이 쌓여도 인덱스가 흩어지지 않습니다. PostgreSQL 18부터 있는 함수입니다.
+export const id = () =>
+  uuid()
+    .primaryKey()
+    .default(sql`uuidv7()`);
 export const timestamptz = () => timestamp({ withTimezone: true });
 export const createdAt = () => timestamptz().notNull().defaultNow();
 export const updatedAt = () =>

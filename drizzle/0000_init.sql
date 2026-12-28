@@ -1,5 +1,5 @@
 CREATE TABLE "device_tokens" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"device_id" varchar(128) NOT NULL,
 	"platform" varchar(16) DEFAULT 'ios' NOT NULL,
@@ -16,7 +16,7 @@ CREATE TABLE "device_tokens" (
 );
 --> statement-breakpoint
 CREATE TABLE "user_identities" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"provider" varchar(16) NOT NULL,
 	"provider_user_id" varchar(255) NOT NULL,
@@ -26,7 +26,7 @@ CREATE TABLE "user_identities" (
 );
 --> statement-breakpoint
 CREATE TABLE "user_sessions" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"token_hash" varchar(64) NOT NULL,
 	"device_id" varchar(128),
@@ -37,7 +37,7 @@ CREATE TABLE "user_sessions" (
 );
 --> statement-breakpoint
 CREATE TABLE "users" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"call_name" varchar(10),
 	"tone" varchar(16) DEFAULT 'friendly' NOT NULL,
 	"pending_tone" varchar(16),
@@ -89,7 +89,7 @@ CREATE TABLE "consent_documents" (
 );
 --> statement-breakpoint
 CREATE TABLE "user_consent_histories" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"consent_type" varchar(32) NOT NULL,
 	"document_version" varchar(32) NOT NULL,
@@ -100,7 +100,7 @@ CREATE TABLE "user_consent_histories" (
 );
 --> statement-breakpoint
 CREATE TABLE "user_consents" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"consent_type" varchar(32) NOT NULL,
 	"document_version" varchar(32) NOT NULL,
@@ -113,7 +113,7 @@ CREATE TABLE "user_consents" (
 );
 --> statement-breakpoint
 CREATE TABLE "daily_submissions" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"service_date" date NOT NULL,
 	"submitted_at" timestamp with time zone,
@@ -135,7 +135,7 @@ CREATE TABLE "daily_submissions" (
 );
 --> statement-breakpoint
 CREATE TABLE "routine_checkins" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"routine_id" uuid NOT NULL,
 	"service_date" date NOT NULL,
@@ -159,7 +159,7 @@ CREATE TABLE "routine_checkins" (
 );
 --> statement-breakpoint
 CREATE TABLE "routine_events" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"routine_id" uuid NOT NULL,
 	"kind" varchar(16) NOT NULL,
@@ -171,7 +171,7 @@ CREATE TABLE "routine_events" (
 );
 --> statement-breakpoint
 CREATE TABLE "routines" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"catalog_code" varchar(64),
 	"name" varchar(32) NOT NULL,
@@ -216,7 +216,7 @@ CREATE TABLE "routines" (
 );
 --> statement-breakpoint
 CREATE TABLE "call_transcripts" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"call_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
 	"seq" integer NOT NULL,
@@ -262,7 +262,7 @@ CREATE TABLE "call_turns" (
 );
 --> statement-breakpoint
 CREATE TABLE "calls" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"service_date" date NOT NULL,
 	"plan_snapshot" varchar(16) NOT NULL,
@@ -319,7 +319,7 @@ CREATE TABLE "daily_call_usages" (
 );
 --> statement-breakpoint
 CREATE TABLE "memories" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"layer" varchar(16) NOT NULL,
 	"text" varchar(80) NOT NULL,
@@ -335,7 +335,7 @@ CREATE TABLE "memories" (
 );
 --> statement-breakpoint
 CREATE TABLE "adjustment_proposals" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"routine_id" uuid NOT NULL,
 	"source_call_id" uuid,
@@ -360,7 +360,7 @@ CREATE TABLE "adjustment_proposals" (
 );
 --> statement-breakpoint
 CREATE TABLE "routine_adjustments" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"routine_id" uuid NOT NULL,
 	"proposal_id" uuid,
@@ -411,7 +411,7 @@ CREATE TABLE "notification_settings" (
 );
 --> statement-breakpoint
 CREATE TABLE "notifications" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"service_date" date NOT NULL,
 	"kind" varchar(24) NOT NULL,
@@ -426,7 +426,7 @@ CREATE TABLE "notifications" (
 );
 --> statement-breakpoint
 CREATE TABLE "monthly_albums" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"year_month" char(7) NOT NULL,
 	"reflected_days" smallint DEFAULT 0 NOT NULL,
@@ -437,7 +437,7 @@ CREATE TABLE "monthly_albums" (
 );
 --> statement-breakpoint
 CREATE TABLE "souvenirs" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"item_code" varchar(32) NOT NULL,
 	"trigger_kind" varchar(24) NOT NULL,
@@ -452,7 +452,7 @@ CREATE TABLE "souvenirs" (
 );
 --> statement-breakpoint
 CREATE TABLE "weekly_reports" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"week_start_date" date NOT NULL,
 	"week_end_date" date NOT NULL,
@@ -466,7 +466,7 @@ CREATE TABLE "weekly_reports" (
 );
 --> statement-breakpoint
 CREATE TABLE "billing_records_archive" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"anonymized_user_hash" varchar(64) NOT NULL,
 	"store" varchar(16) NOT NULL,
 	"original_transaction_id" varchar(128) NOT NULL,
@@ -488,7 +488,7 @@ CREATE TABLE "billing_records_archive" (
 );
 --> statement-breakpoint
 CREATE TABLE "subscription_events" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"notification_uuid" varchar(128) NOT NULL,
 	"original_transaction_id" varchar(128) NOT NULL,
 	"notification_type" varchar(64) NOT NULL,
@@ -504,7 +504,7 @@ CREATE TABLE "subscription_events" (
 );
 --> statement-breakpoint
 CREATE TABLE "subscription_transactions" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"subscription_id" uuid NOT NULL,
 	"transaction_id" varchar(128) NOT NULL,
@@ -524,7 +524,7 @@ CREATE TABLE "subscription_transactions" (
 );
 --> statement-breakpoint
 CREATE TABLE "subscriptions" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"store" varchar(16) DEFAULT 'apple' NOT NULL,
 	"original_transaction_id" varchar(128) NOT NULL,
