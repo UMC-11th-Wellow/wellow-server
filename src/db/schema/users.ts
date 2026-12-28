@@ -7,6 +7,7 @@ import {
   integer,
   pgTable,
   smallint,
+  text,
   uniqueIndex,
   uuid,
   varchar,
@@ -78,12 +79,15 @@ export const userIdentities = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     provider: varchar({ length: 16, enum: AUTH_PROVIDERS }).notNull(),
     providerUserId: varchar({ length: 255 }).notNull(),
+    /** 탈퇴할 때 Apple 연결을 끊는 토큰. 암호화한 값만 넣습니다. */
+    appleRefreshToken: text(),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex('uq_user_identities_provider_sub').on(t.provider, t.providerUserId),
     index('idx_user_identities_user_id').on(t.userId),
     oneOf('ck_user_identities_provider', t.provider, AUTH_PROVIDERS),
+    check('ck_user_identities_apple_refresh_token', sql`${t.provider} = 'apple' OR ${t.appleRefreshToken} IS NULL`),
   ],
 );
 

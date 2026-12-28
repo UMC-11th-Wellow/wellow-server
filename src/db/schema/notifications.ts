@@ -12,7 +12,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { createdAt, id, oneOf, timestamptz, updatedAt } from './columns.js';
+import { id, oneOf, timestamptz, updatedAt } from './columns.js';
 import { users } from './users.js';
 
 export const NOTIFICATION_KINDS = [
@@ -51,8 +51,6 @@ export const notificationDayStates = pgTable(
     callSentAt: timestamptz(),
     reminderSentAt: timestamptz(),
     snoozeSentAt: timestamptz(),
-    comebackSentAt: timestamptz(),
-    morningSentAt: timestamptz(),
     updatedAt: updatedAt(),
   },
   (t) => [
@@ -77,7 +75,6 @@ export const notifications = pgTable(
     readAt: timestamptz(),
     sentAt: timestamptz().notNull().defaultNow(),
     expiresAt: timestamptz(),
-    createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex('uq_notifications_trial_ending')

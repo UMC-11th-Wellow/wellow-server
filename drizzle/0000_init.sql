@@ -19,8 +19,10 @@ CREATE TABLE "user_identities" (
 	"user_id" uuid NOT NULL,
 	"provider" varchar(16) NOT NULL,
 	"provider_user_id" varchar(255) NOT NULL,
+	"apple_refresh_token" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "ck_user_identities_provider" CHECK ("user_identities"."provider" in ('apple', 'kakao', 'google'))
+	CONSTRAINT "ck_user_identities_provider" CHECK ("user_identities"."provider" in ('apple', 'kakao', 'google')),
+	CONSTRAINT "ck_user_identities_apple_refresh_token" CHECK ("user_identities"."provider" = 'apple' OR "user_identities"."apple_refresh_token" IS NULL)
 );
 --> statement-breakpoint
 CREATE TABLE "users" (
@@ -187,7 +189,6 @@ CREATE TABLE "call_transcripts" (
 	"turn_no" integer NOT NULL,
 	"speaker" varchar(16) NOT NULL,
 	"text" text NOT NULL,
-	"interrupted" boolean DEFAULT false NOT NULL,
 	"at_sec" numeric(6, 1) NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -230,7 +231,6 @@ CREATE TABLE "calls" (
 	"user_id" uuid NOT NULL,
 	"service_date" date NOT NULL,
 	"plan_snapshot" varchar(16) NOT NULL,
-	"tone_requested" varchar(16) NOT NULL,
 	"tone_effective" varchar(16) NOT NULL,
 	"client_platform" varchar(16),
 	"client_os_version" varchar(32),
@@ -247,20 +247,17 @@ CREATE TABLE "calls" (
 	"crisis_detected" boolean DEFAULT false NOT NULL,
 	"reconnect_count" smallint DEFAULT 0 NOT NULL,
 	"agenda_json" jsonb NOT NULL,
-	"proposals_offered_json" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"summary" text,
 	"suggest_calendar_connect" boolean DEFAULT false NOT NULL,
 	"post_call_status" varchar(16) DEFAULT 'pending' NOT NULL,
 	"usage_json" jsonb,
 	"cost_usd" numeric(10, 6) DEFAULT '0' NOT NULL,
-	"cost_krw" numeric(10, 2) DEFAULT '0' NOT NULL,
 	"violations_json" jsonb,
 	"started_at" timestamp with time zone,
 	"ended_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "ck_calls_plan_snapshot" CHECK ("calls"."plan_snapshot" in ('free', 'trial', 'plus')),
-	CONSTRAINT "ck_calls_tone_requested" CHECK ("calls"."tone_requested" in ('gentle', 'friendly', 'strict')),
 	CONSTRAINT "ck_calls_tone_effective" CHECK ("calls"."tone_effective" in ('gentle', 'friendly', 'strict')),
 	CONSTRAINT "ck_calls_client_platform" CHECK ("calls"."client_platform" in ('ios', 'android')),
 	CONSTRAINT "ck_calls_status" CHECK ("calls"."status" in ('created', 'connected', 'ended', 'failed')),
@@ -354,8 +351,6 @@ CREATE TABLE "notification_day_states" (
 	"call_sent_at" timestamp with time zone,
 	"reminder_sent_at" timestamp with time zone,
 	"snooze_sent_at" timestamp with time zone,
-	"comeback_sent_at" timestamp with time zone,
-	"morning_sent_at" timestamp with time zone,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "notification_day_states_user_id_service_date_pk" PRIMARY KEY("user_id","service_date"),
 	CONSTRAINT "ck_notification_day_states_snooze_chosen_at_min" CHECK ("notification_day_states"."snooze_chosen_at_min" BETWEEN 0 AND 1439)
@@ -382,7 +377,6 @@ CREATE TABLE "notifications" (
 	"read_at" timestamp with time zone,
 	"sent_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"expires_at" timestamp with time zone,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "ck_notifications_kind" CHECK ("notifications"."kind" in ('call', 'reminder', 'snooze', 'comeback', 'morning_briefing', 'monthly_album', 'trial_ending', 'system'))
 );
 --> statement-breakpoint

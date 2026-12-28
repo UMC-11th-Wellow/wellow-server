@@ -41,7 +41,6 @@ describe('DB 테이블', () => {
     userId,
     serviceDate: today,
     planSnapshot: 'free' as const,
-    toneRequested: 'friendly' as const,
     toneEffective: 'friendly' as const,
     limitSec: 90,
     agendaJson: {},
@@ -193,6 +192,16 @@ describe('DB 테이블', () => {
     await expect(register()).rejects.toMatchObject(rejectedBy('uq_device_tokens_active_token'));
     await db.update(schema.deviceTokens).set({ isActive: false }).where(eq(schema.deviceTokens.userId, before.id));
     await register();
+  });
+
+  it('Apple 연결을 끊는 토큰은 Apple 로그인에만 저장한다', async () => {
+    const { id: userId } = await addUser();
+    const add = (provider: 'apple' | 'kakao') =>
+      db
+        .insert(schema.userIdentities)
+        .values({ userId, provider, providerUserId: 'apple-user', appleRefreshToken: 'x' });
+    await add('apple');
+    await expect(add('kakao')).rejects.toMatchObject(rejectedBy('ck_user_identities_apple_refresh_token'));
   });
 
   it('고치면 수정 시각이 바뀐다', async () => {
