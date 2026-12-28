@@ -431,18 +431,6 @@
           "notNull": true,
           "default": "'friendly'"
         },
-        "pending_tone": {
-          "name": "pending_tone",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pending_tone_effective_date": {
-          "name": "pending_tone_effective_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "timezone": {
           "name": "timezone",
           "type": "varchar(64)",
@@ -617,10 +605,6 @@
           "name": "ck_users_tone",
           "value": "\"users\".\"tone\" in ('gentle', 'friendly', 'strict')"
         },
-        "ck_users_pending_tone_value": {
-          "name": "ck_users_pending_tone_value",
-          "value": "\"users\".\"pending_tone\" in ('gentle', 'friendly', 'strict')"
-        },
         "ck_users_call_minute": {
           "name": "ck_users_call_minute",
           "value": "\"users\".\"call_minute\" BETWEEN 360 AND 1440 AND \"users\".\"call_minute\" % 10 = 0"
@@ -644,10 +628,6 @@
         "ck_users_status": {
           "name": "ck_users_status",
           "value": "\"users\".\"status\" in ('active', 'deleting')"
-        },
-        "ck_users_pending_tone": {
-          "name": "ck_users_pending_tone",
-          "value": "(\"users\".\"pending_tone\" IS NULL) = (\"users\".\"pending_tone_effective_date\" IS NULL)"
         },
         "ck_users_trial": {
           "name": "ck_users_trial",

@@ -40,8 +40,6 @@ CREATE TABLE "users" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"call_name" varchar(10),
 	"tone" varchar(16) DEFAULT 'friendly' NOT NULL,
-	"pending_tone" varchar(16),
-	"pending_tone_effective_date" date,
 	"timezone" varchar(64) DEFAULT 'Asia/Seoul' NOT NULL,
 	"call_minute" smallint DEFAULT 1320 NOT NULL,
 	"weekly_goal_days" smallint DEFAULT 4 NOT NULL,
@@ -63,14 +61,12 @@ CREATE TABLE "users" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "ck_users_tone" CHECK ("users"."tone" in ('gentle', 'friendly', 'strict')),
-	CONSTRAINT "ck_users_pending_tone_value" CHECK ("users"."pending_tone" in ('gentle', 'friendly', 'strict')),
 	CONSTRAINT "ck_users_call_minute" CHECK ("users"."call_minute" BETWEEN 360 AND 1440 AND "users"."call_minute" % 10 = 0),
 	CONSTRAINT "ck_users_weekly_goal_days" CHECK ("users"."weekly_goal_days" IN (3, 4, 5)),
 	CONSTRAINT "ck_users_plan" CHECK ("users"."plan" in ('free', 'trial', 'plus')),
 	CONSTRAINT "ck_users_consecutive_unsubmitted_days" CHECK ("users"."consecutive_unsubmitted_days" >= 0),
 	CONSTRAINT "ck_users_total_reflected_days" CHECK ("users"."total_reflected_days" >= 0),
 	CONSTRAINT "ck_users_status" CHECK ("users"."status" in ('active', 'deleting')),
-	CONSTRAINT "ck_users_pending_tone" CHECK (("users"."pending_tone" IS NULL) = ("users"."pending_tone_effective_date" IS NULL)),
 	CONSTRAINT "ck_users_trial" CHECK (("users"."trial_started_service_date" IS NULL) = ("users"."trial_ends_service_date" IS NULL)),
 	CONSTRAINT "ck_users_deleting" CHECK (("users"."status" = 'deleting') = ("users"."deletion_requested_at" IS NOT NULL))
 );
