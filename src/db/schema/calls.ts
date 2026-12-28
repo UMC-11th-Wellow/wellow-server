@@ -18,7 +18,6 @@ import {
 import { createdAt, id, oneOf, timestamptz, updatedAt } from './columns.js';
 import { PLANS, PLATFORMS, TONES, users } from './users.js';
 
-export const AUDIO_ENCODINGS = ['opus', 'pcm_s16le'] as const;
 export const CALL_STATUSES = ['created', 'connected', 'ended', 'failed'] as const;
 export const CALL_END_REASONS = [
   'completed',
@@ -47,7 +46,6 @@ export const calls = pgTable(
     clientOsVersion: varchar({ length: 32 }),
     clientDeviceModel: varchar({ length: 64 }),
     clientAppVersion: varchar({ length: 32 }),
-    audioEncoding: varchar({ length: 16, enum: AUDIO_ENCODINGS }),
     dialogModel: varchar({ length: 64 }),
     transcribeModel: varchar({ length: 64 }),
     ttsModel: varchar({ length: 64 }),
@@ -82,7 +80,6 @@ export const calls = pgTable(
     oneOf('ck_calls_tone_requested', t.toneRequested, TONES),
     oneOf('ck_calls_tone_effective', t.toneEffective, TONES),
     oneOf('ck_calls_client_platform', t.clientPlatform, PLATFORMS),
-    oneOf('ck_calls_audio_encoding', t.audioEncoding, AUDIO_ENCODINGS),
     oneOf('ck_calls_status', t.status, CALL_STATUSES),
     oneOf('ck_calls_end_reason', t.endReason, CALL_END_REASONS),
     check('ck_calls_connected_sec', sql`${t.connectedSec} >= 0`),

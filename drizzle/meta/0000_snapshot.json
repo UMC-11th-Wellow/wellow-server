@@ -1,5 +1,5 @@
 {
-  "id": "75633071-f9b9-483e-9baa-6b723fc79ba2",
+  "id": "6cf2cda9-efcd-4a10-bf19-1872c3b677d1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2255,12 +2255,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "audio_encoding": {
-          "name": "audio_encoding",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "dialog_model": {
           "name": "dialog_model",
           "type": "varchar(64)",
@@ -2506,10 +2500,6 @@
         "ck_calls_client_platform": {
           "name": "ck_calls_client_platform",
           "value": "\"calls\".\"client_platform\" in ('ios', 'android')"
-        },
-        "ck_calls_audio_encoding": {
-          "name": "ck_calls_audio_encoding",
-          "value": "\"calls\".\"audio_encoding\" in ('opus', 'pcm_s16le')"
         },
         "ck_calls_status": {
           "name": "ck_calls_status",
