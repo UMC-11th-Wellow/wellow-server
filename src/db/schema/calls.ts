@@ -154,22 +154,3 @@ export const callTurns = pgTable(
     check('ck_call_turns_tts_chars', sql`${t.ttsChars} >= 0`),
   ],
 );
-
-/** 하루 누적 통화 사용량 (서버 한도 관리) */
-export const dailyCallUsages = pgTable(
-  'daily_call_usages',
-  {
-    userId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    serviceDate: date().notNull(),
-    usedSec: integer().notNull().default(0),
-    completedCount: smallint().notNull().default(0),
-    updatedAt: updatedAt(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.userId, t.serviceDate] }),
-    check('ck_daily_call_usages_used_sec', sql`${t.usedSec} >= 0`),
-    check('ck_daily_call_usages_completed_count', sql`${t.completedCount} >= 0`),
-  ],
-);

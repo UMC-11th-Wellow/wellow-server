@@ -50,7 +50,7 @@ describe('DB 테이블', () => {
   const rejectedBy = (constraint: string) => ({ cause: expect.objectContaining({ constraint }) as unknown });
 
   it('마이그레이션에 코드의 모든 테이블과 컬럼이 있다', async () => {
-    expect(tables).toHaveLength(24);
+    expect(tables).toHaveLength(23);
     for (const table of tables) await expect(db.select().from(table), getTableName(table)).resolves.toEqual([]);
   });
 

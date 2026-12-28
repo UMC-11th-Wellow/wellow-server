@@ -267,17 +267,6 @@ CREATE TABLE "calls" (
 	CONSTRAINT "ck_calls_post_call_status" CHECK ("calls"."post_call_status" in ('pending', 'processing', 'done', 'failed', 'skipped'))
 );
 --> statement-breakpoint
-CREATE TABLE "daily_call_usages" (
-	"user_id" uuid NOT NULL,
-	"service_date" date NOT NULL,
-	"used_sec" integer DEFAULT 0 NOT NULL,
-	"completed_count" smallint DEFAULT 0 NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "daily_call_usages_user_id_service_date_pk" PRIMARY KEY("user_id","service_date"),
-	CONSTRAINT "ck_daily_call_usages_used_sec" CHECK ("daily_call_usages"."used_sec" >= 0),
-	CONSTRAINT "ck_daily_call_usages_completed_count" CHECK ("daily_call_usages"."completed_count" >= 0)
-);
---> statement-breakpoint
 CREATE TABLE "memories" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -493,7 +482,6 @@ ALTER TABLE "call_transcripts" ADD CONSTRAINT "call_transcripts_user_id_users_id
 ALTER TABLE "call_turns" ADD CONSTRAINT "call_turns_call_id_calls_id_fk" FOREIGN KEY ("call_id") REFERENCES "public"."calls"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "call_turns" ADD CONSTRAINT "call_turns_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "calls" ADD CONSTRAINT "calls_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "daily_call_usages" ADD CONSTRAINT "daily_call_usages_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memories" ADD CONSTRAINT "memories_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memories" ADD CONSTRAINT "memories_source_call_id_calls_id_fk" FOREIGN KEY ("source_call_id") REFERENCES "public"."calls"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "adjustment_proposals" ADD CONSTRAINT "adjustment_proposals_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
