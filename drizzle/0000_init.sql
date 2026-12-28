@@ -306,7 +306,9 @@ CREATE TABLE "adjustment_proposals" (
 	"to_target" integer,
 	"default_duration_kind" varchar(16) DEFAULT 'this_week' NOT NULL,
 	"suggested_until_date" date,
-	"evidence_json" jsonb NOT NULL,
+	"evidence_window_days" smallint,
+	"evidence_count" smallint,
+	"evidence_reason" varchar(32),
 	"status" varchar(16) DEFAULT 'pending' NOT NULL,
 	"decided_service_date" date,
 	"expires_at" timestamp with time zone NOT NULL,
@@ -315,7 +317,11 @@ CREATE TABLE "adjustment_proposals" (
 	CONSTRAINT "ck_adjustment_proposals_proposal_type" CHECK ("adjustment_proposals"."proposal_type" in ('down', 'up', 'cue', 'rest', 'method')),
 	CONSTRAINT "ck_adjustment_proposals_path" CHECK ("adjustment_proposals"."path" in ('immediate', 'cumulative', 'repeated_reason', 'direct_too_high', 'floor_method', 'calendar_tomorrow', 'raise')),
 	CONSTRAINT "ck_adjustment_proposals_default_duration_kind" CHECK ("adjustment_proposals"."default_duration_kind" in ('tomorrow_only', 'this_week', 'custom_date', 'permanent')),
-	CONSTRAINT "ck_adjustment_proposals_status" CHECK ("adjustment_proposals"."status" in ('pending', 'accepted', 'modified', 'rejected', 'expired'))
+	CONSTRAINT "ck_adjustment_proposals_status" CHECK ("adjustment_proposals"."status" in ('pending', 'accepted', 'modified', 'rejected', 'expired')),
+	CONSTRAINT "ck_adjustment_proposals_evidence_window_days" CHECK ("adjustment_proposals"."evidence_window_days" >= 1),
+	CONSTRAINT "ck_adjustment_proposals_evidence_count" CHECK ("adjustment_proposals"."evidence_count" >= 1),
+	CONSTRAINT "ck_adjustment_proposals_evidence_reason" CHECK ("adjustment_proposals"."evidence_reason" in ('no_time', 'tired', 'forgot', 'unmotivated', 'schedule_changed', 'too_high', 'unknown', 'custom')),
+	CONSTRAINT "ck_adjustment_proposals_evidence" CHECK (("adjustment_proposals"."evidence_window_days" IS NULL) = ("adjustment_proposals"."evidence_count" IS NULL) AND ("adjustment_proposals"."path" = 'repeated_reason') = ("adjustment_proposals"."evidence_reason" IS NOT NULL))
 );
 --> statement-breakpoint
 CREATE TABLE "routine_adjustments" (
@@ -379,17 +385,6 @@ CREATE TABLE "notifications" (
 	CONSTRAINT "ck_notifications_kind" CHECK ("notifications"."kind" in ('call', 'reminder', 'snooze', 'comeback', 'morning_briefing', 'monthly_album', 'trial_ending', 'system'))
 );
 --> statement-breakpoint
-CREATE TABLE "monthly_albums" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"user_id" uuid NOT NULL,
-	"year_month" char(7) NOT NULL,
-	"reflected_days" smallint DEFAULT 0 NOT NULL,
-	"entries_json" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"notified_at" timestamp with time zone,
-	"generated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "ck_monthly_albums_reflected_days" CHECK ("monthly_albums"."reflected_days" BETWEEN 0 AND 31)
-);
---> statement-breakpoint
 CREATE TABLE "souvenirs" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -402,19 +397,6 @@ CREATE TABLE "souvenirs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "ck_souvenirs_trigger_kind" CHECK ("souvenirs"."trigger_kind" in ('first_7_days', 'raised_target', 'returned_after_7d', 'resumed_routine')),
 	CONSTRAINT "ck_souvenirs_placed_slot" CHECK ("souvenirs"."placed_slot" BETWEEN 1 AND 6)
-);
---> statement-breakpoint
-CREATE TABLE "weekly_reports" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"user_id" uuid NOT NULL,
-	"week_start_date" date NOT NULL,
-	"reflected_days" smallint DEFAULT 0 NOT NULL,
-	"category_stats_json" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"top_reasons_json" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"adjustments_json" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"welly_comment" varchar(200),
-	"generated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "ck_weekly_reports_reflected_days" CHECK ("weekly_reports"."reflected_days" BETWEEN 0 AND 7)
 );
 --> statement-breakpoint
 CREATE TABLE "billing_records_archive" (
@@ -523,10 +505,8 @@ ALTER TABLE "routine_adjustments" ADD CONSTRAINT "routine_adjustments_proposal_i
 ALTER TABLE "notification_day_states" ADD CONSTRAINT "notification_day_states_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notification_settings" ADD CONSTRAINT "notification_settings_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "monthly_albums" ADD CONSTRAINT "monthly_albums_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "souvenirs" ADD CONSTRAINT "souvenirs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "souvenirs" ADD CONSTRAINT "souvenirs_routine_id_routines_id_fk" FOREIGN KEY ("routine_id") REFERENCES "public"."routines"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "weekly_reports" ADD CONSTRAINT "weekly_reports_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscription_transactions" ADD CONSTRAINT "subscription_transactions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscription_transactions" ADD CONSTRAINT "subscription_transactions_subscription_id_subscriptions_id_fk" FOREIGN KEY ("subscription_id") REFERENCES "public"."subscriptions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -566,15 +546,14 @@ CREATE INDEX "idx_routine_adjustments_schedule" ON "routine_adjustments" USING b
 CREATE INDEX "idx_routine_adjustments_routine" ON "routine_adjustments" USING btree ("routine_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_notifications_trial_ending" ON "notifications" USING btree ("user_id") WHERE "notifications"."kind" = 'trial_ending';--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_notifications_morning" ON "notifications" USING btree ("user_id","service_date") WHERE "notifications"."kind" = 'morning_briefing';--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_notifications_monthly_album" ON "notifications" USING btree ("user_id","service_date") WHERE "notifications"."kind" = 'monthly_album';--> statement-breakpoint
 CREATE INDEX "idx_notifications_user_sent" ON "notifications" USING btree ("user_id","sent_at" DESC NULLS FIRST);--> statement-breakpoint
 CREATE INDEX "idx_notifications_user_unread" ON "notifications" USING btree ("user_id") WHERE "notifications"."read_at" IS NULL;--> statement-breakpoint
 CREATE INDEX "idx_notifications_sent" ON "notifications" USING btree ("sent_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "uq_monthly_albums_user_ym" ON "monthly_albums" USING btree ("user_id","year_month");--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_souvenirs_user_day" ON "souvenirs" USING btree ("user_id","awarded_service_date");--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_souvenirs_user_slot" ON "souvenirs" USING btree ("user_id","placed_slot") WHERE "souvenirs"."placed_slot" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "idx_souvenirs_cooldown" ON "souvenirs" USING btree ("user_id","trigger_kind","routine_id","awarded_service_date" DESC NULLS FIRST);--> statement-breakpoint
 CREATE INDEX "idx_souvenirs_routine" ON "souvenirs" USING btree ("routine_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "uq_weekly_reports_user_week" ON "weekly_reports" USING btree ("user_id","week_start_date");--> statement-breakpoint
 CREATE INDEX "idx_billing_archive_retain_until" ON "billing_records_archive" USING btree ("retain_until");--> statement-breakpoint
 CREATE INDEX "idx_sub_events_orig_tx" ON "subscription_events" USING btree ("original_transaction_id","signed_date" DESC NULLS FIRST);--> statement-breakpoint
 CREATE INDEX "idx_sub_events_unprocessed" ON "subscription_events" USING btree ("created_at") WHERE "subscription_events"."processed_at" IS NULL;--> statement-breakpoint

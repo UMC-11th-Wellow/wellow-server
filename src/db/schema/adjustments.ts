@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
-import { check, date, index, integer, jsonb, pgTable, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { check, date, index, integer, pgTable, smallint, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { createdAt, id, oneOf, timestamptz, updatedAt } from './columns.js';
 import { calls } from './calls.js';
-import { routines } from './routines.js';
+import { MISS_REASONS, routines } from './routines.js';
 import { users } from './users.js';
 
 export const PROPOSAL_TYPES = ['down', 'up', 'cue', 'rest', 'method'] as const;
@@ -47,7 +47,9 @@ export const adjustmentProposals = pgTable(
     toTarget: integer(),
     defaultDurationKind: varchar({ length: 16, enum: DURATION_KINDS }).notNull().default('this_week'),
     suggestedUntilDate: date(),
-    evidenceJson: jsonb().notNull(),
+    evidenceWindowDays: smallint(),
+    evidenceCount: smallint(),
+    evidenceReason: varchar({ length: 32, enum: MISS_REASONS }),
     status: varchar({ length: 16, enum: PROPOSAL_STATUSES }).notNull().default('pending'),
     decidedServiceDate: date(),
     expiresAt: timestamptz().notNull(),
@@ -65,6 +67,13 @@ export const adjustmentProposals = pgTable(
     oneOf('ck_adjustment_proposals_path', t.path, PROPOSAL_PATHS),
     oneOf('ck_adjustment_proposals_default_duration_kind', t.defaultDurationKind, DURATION_KINDS),
     oneOf('ck_adjustment_proposals_status', t.status, PROPOSAL_STATUSES),
+    check('ck_adjustment_proposals_evidence_window_days', sql`${t.evidenceWindowDays} >= 1`),
+    check('ck_adjustment_proposals_evidence_count', sql`${t.evidenceCount} >= 1`),
+    oneOf('ck_adjustment_proposals_evidence_reason', t.evidenceReason, MISS_REASONS),
+    check(
+      'ck_adjustment_proposals_evidence',
+      sql`(${t.evidenceWindowDays} IS NULL) = (${t.evidenceCount} IS NULL) AND (${t.path} = 'repeated_reason') = (${t.evidenceReason} IS NOT NULL)`,
+    ),
   ],
 );
 

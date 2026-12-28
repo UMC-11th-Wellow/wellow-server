@@ -2519,11 +2519,23 @@
           "primaryKey": false,
           "notNull": false
         },
-        "evidence_json": {
-          "name": "evidence_json",
-          "type": "jsonb",
+        "evidence_window_days": {
+          "name": "evidence_window_days",
+          "type": "smallint",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "evidence_count": {
+          "name": "evidence_count",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "evidence_reason": {
+          "name": "evidence_reason",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
         },
         "status": {
           "name": "status",
@@ -2712,6 +2724,22 @@
         "ck_adjustment_proposals_status": {
           "name": "ck_adjustment_proposals_status",
           "value": "\"adjustment_proposals\".\"status\" in ('pending', 'accepted', 'modified', 'rejected', 'expired')"
+        },
+        "ck_adjustment_proposals_evidence_window_days": {
+          "name": "ck_adjustment_proposals_evidence_window_days",
+          "value": "\"adjustment_proposals\".\"evidence_window_days\" >= 1"
+        },
+        "ck_adjustment_proposals_evidence_count": {
+          "name": "ck_adjustment_proposals_evidence_count",
+          "value": "\"adjustment_proposals\".\"evidence_count\" >= 1"
+        },
+        "ck_adjustment_proposals_evidence_reason": {
+          "name": "ck_adjustment_proposals_evidence_reason",
+          "value": "\"adjustment_proposals\".\"evidence_reason\" in ('no_time', 'tired', 'forgot', 'unmotivated', 'schedule_changed', 'too_high', 'unknown', 'custom')"
+        },
+        "ck_adjustment_proposals_evidence": {
+          "name": "ck_adjustment_proposals_evidence",
+          "value": "(\"adjustment_proposals\".\"evidence_window_days\" IS NULL) = (\"adjustment_proposals\".\"evidence_count\" IS NULL) AND (\"adjustment_proposals\".\"path\" = 'repeated_reason') = (\"adjustment_proposals\".\"evidence_reason\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
@@ -3250,6 +3278,28 @@
           "method": "btree",
           "with": {}
         },
+        "uq_notifications_monthly_album": {
+          "name": "uq_notifications_monthly_album",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "service_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"notifications\".\"kind\" = 'monthly_album'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "idx_notifications_user_sent": {
           "name": "idx_notifications_user_sent",
           "columns": [
@@ -3325,106 +3375,6 @@
         "ck_notifications_kind": {
           "name": "ck_notifications_kind",
           "value": "\"notifications\".\"kind\" in ('call', 'reminder', 'snooze', 'comeback', 'morning_briefing', 'monthly_album', 'trial_ending', 'system')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.monthly_albums": {
-      "name": "monthly_albums",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "year_month": {
-          "name": "year_month",
-          "type": "char(7)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reflected_days": {
-          "name": "reflected_days",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "entries_json": {
-          "name": "entries_json",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "notified_at": {
-          "name": "notified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "generated_at": {
-          "name": "generated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "uq_monthly_albums_user_ym": {
-          "name": "uq_monthly_albums_user_ym",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "year_month",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "monthly_albums_user_id_users_id_fk": {
-          "name": "monthly_albums_user_id_users_id_fk",
-          "tableFrom": "monthly_albums",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_monthly_albums_reflected_days": {
-          "name": "ck_monthly_albums_reflected_days",
-          "value": "\"monthly_albums\".\"reflected_days\" BETWEEN 0 AND 31"
         }
       },
       "isRLSEnabled": false
@@ -3622,120 +3572,6 @@
         "ck_souvenirs_placed_slot": {
           "name": "ck_souvenirs_placed_slot",
           "value": "\"souvenirs\".\"placed_slot\" BETWEEN 1 AND 6"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.weekly_reports": {
-      "name": "weekly_reports",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "week_start_date": {
-          "name": "week_start_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reflected_days": {
-          "name": "reflected_days",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "category_stats_json": {
-          "name": "category_stats_json",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "top_reasons_json": {
-          "name": "top_reasons_json",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "adjustments_json": {
-          "name": "adjustments_json",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "welly_comment": {
-          "name": "welly_comment",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "generated_at": {
-          "name": "generated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "uq_weekly_reports_user_week": {
-          "name": "uq_weekly_reports_user_week",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "week_start_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "weekly_reports_user_id_users_id_fk": {
-          "name": "weekly_reports_user_id_users_id_fk",
-          "tableFrom": "weekly_reports",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_weekly_reports_reflected_days": {
-          "name": "ck_weekly_reports_reflected_days",
-          "value": "\"weekly_reports\".\"reflected_days\" BETWEEN 0 AND 7"
         }
       },
       "isRLSEnabled": false

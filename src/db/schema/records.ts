@@ -1,32 +1,10 @@
 import { sql } from 'drizzle-orm';
-import { char, check, date, index, jsonb, pgTable, smallint, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
-import { createdAt, id, oneOf, timestamptz } from './columns.js';
+import { check, date, index, pgTable, smallint, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { createdAt, id, oneOf } from './columns.js';
 import { routines } from './routines.js';
 import { users } from './users.js';
 
 export const SOUVENIR_TRIGGERS = ['first_7_days', 'raised_target', 'returned_after_7d', 'resumed_routine'] as const;
-
-/** 주간 리포트 (월~일) */
-export const weeklyReports = pgTable(
-  'weekly_reports',
-  {
-    id: id(),
-    userId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    weekStartDate: date().notNull(),
-    reflectedDays: smallint().notNull().default(0),
-    categoryStatsJson: jsonb().notNull().default([]),
-    topReasonsJson: jsonb().notNull().default([]),
-    adjustmentsJson: jsonb().notNull().default([]),
-    wellyComment: varchar({ length: 200 }),
-    generatedAt: timestamptz().notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex('uq_weekly_reports_user_week').on(t.userId, t.weekStartDate),
-    check('ck_weekly_reports_reflected_days', sql`${t.reflectedDays} BETWEEN 0 AND 7`),
-  ],
-);
 
 /** 기념품 및 홈 꾸미기 */
 export const souvenirs = pgTable(
@@ -53,25 +31,5 @@ export const souvenirs = pgTable(
     index('idx_souvenirs_routine').on(t.routineId),
     oneOf('ck_souvenirs_trigger_kind', t.triggerKind, SOUVENIR_TRIGGERS),
     check('ck_souvenirs_placed_slot', sql`${t.placedSlot} BETWEEN 1 AND 6`),
-  ],
-);
-
-/** 월간 앨범 */
-export const monthlyAlbums = pgTable(
-  'monthly_albums',
-  {
-    id: id(),
-    userId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    yearMonth: char({ length: 7 }).notNull(),
-    reflectedDays: smallint().notNull().default(0),
-    entriesJson: jsonb().notNull().default([]),
-    notifiedAt: timestamptz(),
-    generatedAt: timestamptz().notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex('uq_monthly_albums_user_ym').on(t.userId, t.yearMonth),
-    check('ck_monthly_albums_reflected_days', sql`${t.reflectedDays} BETWEEN 0 AND 31`),
   ],
 );

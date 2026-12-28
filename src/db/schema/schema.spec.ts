@@ -50,7 +50,7 @@ describe('DB 테이블', () => {
   const rejectedBy = (constraint: string) => ({ cause: expect.objectContaining({ constraint }) as unknown });
 
   it('마이그레이션에 코드의 모든 테이블과 컬럼이 있다', async () => {
-    expect(tables).toHaveLength(26);
+    expect(tables).toHaveLength(24);
     for (const table of tables) await expect(db.select().from(table), getTableName(table)).resolves.toEqual([]);
   });
 
@@ -83,7 +83,6 @@ describe('DB 테이블', () => {
           serviceDate: today,
           proposalType: schema.PROPOSAL_TYPES[0],
           path: schema.PROPOSAL_PATHS[0],
-          evidenceJson: {},
           expiresAt: new Date(),
         })
         .returning();
@@ -171,6 +170,40 @@ describe('DB 테이블', () => {
     await expect(add('done', ['tired'])).rejects.toMatchObject(rejectedBy('ck_checkins_reasons'));
     await add('missed', ['tired', 'too_high']);
     await expect(add('missed', ['tired'])).rejects.toMatchObject(rejectedBy('uq_routine_checkins_user_routine_date'));
+  });
+
+  it('제안 근거의 이유는 같은 이유가 반복돼서 나온 제안에만 저장한다', async () => {
+    const { id: userId } = await addUser();
+    const { id: routineId } = await addRoutine(userId);
+    const add = (values: Partial<typeof schema.adjustmentProposals.$inferInsert>) =>
+      db.insert(schema.adjustmentProposals).values({
+        userId,
+        routineId,
+        serviceDate: today,
+        proposalType: 'down',
+        path: 'repeated_reason',
+        expiresAt: new Date(),
+        ...values,
+      });
+    const evidence = { evidenceWindowDays: 7, evidenceCount: 3 };
+
+    await add({ ...evidence, evidenceReason: 'no_time' });
+    await add({ ...evidence, path: 'cumulative' });
+    await add({ path: 'direct_too_high' });
+    const rejected = rejectedBy('ck_adjustment_proposals_evidence');
+    await expect(add(evidence)).rejects.toMatchObject(rejected);
+    await expect(add({ ...evidence, path: 'cumulative', evidenceReason: 'no_time' })).rejects.toMatchObject(rejected);
+    await expect(add({ path: 'cumulative', evidenceCount: 3 })).rejects.toMatchObject(rejected);
+  });
+
+  it('월간 앨범 알림은 같은 날 한 번만 저장한다', async () => {
+    const { id: userId } = await addUser();
+    const add = () =>
+      db
+        .insert(schema.notifications)
+        .values({ userId, serviceDate: today, kind: 'monthly_album', title: '앨범', body: '앨범' });
+    await add();
+    await expect(add()).rejects.toMatchObject(rejectedBy('uq_notifications_monthly_album'));
   });
 
   it('진행 중인 통화는 사용자마다 하나만 있다', async () => {

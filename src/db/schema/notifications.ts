@@ -83,6 +83,9 @@ export const notifications = pgTable(
     uniqueIndex('uq_notifications_morning')
       .on(t.userId, t.serviceDate)
       .where(sql`${t.kind} = 'morning_briefing'`),
+    uniqueIndex('uq_notifications_monthly_album')
+      .on(t.userId, t.serviceDate)
+      .where(sql`${t.kind} = 'monthly_album'`),
     index('idx_notifications_user_sent').on(t.userId, t.sentAt.desc().nullsFirst()),
     index('idx_notifications_user_unread')
       .on(t.userId)
