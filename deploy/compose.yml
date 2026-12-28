@@ -1,0 +1,84 @@
+# 개발 서버. 값은 같은 폴더의 .env에서 읽습니다. 설명은 README.md를 봅니다.
+name: wellow-server-dev
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    options: { max-size: 10m, max-file: '3' }
+
+x-server: &server
+  <<: *common
+  image: wellow-server-dev:current
+  pull_policy: never
+  # 서버가 쓰는 환경 변수는 .env에 적으면 그대로 들어갑니다.
+  env_file: .env
+  environment:
+    PORT: 3000
+    DB_HOST: db
+    DB_PORT: 5432
+    DB_NAME: wellow
+    DB_USER: wellow
+    DB_SSL: 'false'
+  depends_on:
+    db: { condition: service_healthy }
+
+services:
+  api:
+    <<: *server
+    mem_limit: 512m
+    networks:
+      default:
+      edge:
+        # HTTPS를 받는 웹 서버가 이 이름으로 찾아옵니다.
+        aliases: [wellow-server-dev]
+
+  # 배포할 때만 한 번 실행합니다: docker compose run --rm migrate
+  migrate:
+    <<: *server
+    restart: 'no'
+    command: ['node', 'dist/db/migrate.js']
+    profiles: [migrate]
+
+  db:
+    <<: *common
+    image: postgres:16
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: wellow
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env에 DB_PASSWORD 필요}
+      POSTGRES_DB: wellow
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'wellow', '-d', 'wellow']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # 2분마다 새 이미지가 있는지 보고 배포합니다. 멈추기: docker compose stop deployer
+  # Docker를 다룰 수 있는 권한이 있으므로 바깥에서 들어오는 길(edge)에는 붙이지 않습니다.
+  deployer:
+    <<: *common
+    image: docker:27-cli
+    init: true
+    environment:
+      TZ: KST-9
+      DOCKER_CONFIG: ${PWD}/.docker
+      EDGE_PROXY: ${EDGE_PROXY:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:${PWD}
+    working_dir: ${PWD}
+    entrypoint: ['sh', '-c', 'while :; do sh deploy.sh; sleep 120; done']
+    networks: [deployer]
+
+networks:
+  default:
+  deployer:
+  edge:
+    name: wellow-server-dev_edge
+    # 웹 서버와 api만 주고받는 네트워크. 밖으로 나가는 길이 없습니다.
+    internal: true
+
+volumes:
+  pgdata:
