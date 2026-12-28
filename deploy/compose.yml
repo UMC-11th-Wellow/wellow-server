@@ -69,7 +69,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - .:${PWD}
     working_dir: ${PWD}
-    entrypoint: ['sh', '-c', 'while :; do sh deploy.sh; sleep 120; done']
+    entrypoint: ['sh', '-c', 'while :; do flock .lock sh deploy.sh; sleep 120; done']
     networks: [deployer]
 
 networks:
