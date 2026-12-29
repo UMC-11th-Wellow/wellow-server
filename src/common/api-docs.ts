@@ -46,6 +46,8 @@ export function setupApiDocs(app: NestExpressApplication): void {
       tryItOutEnabled: true,
       displayRequestDuration: true,
       defaultModelsExpandDepth: -1,
+      // Schema 탭에서 필드 설명이 바로 보이게 모두 펼칩니다.
+      defaultModelExpandDepth: 10,
       // 기본값은 문서 주소를 swagger.io로 보내 검사합니다.
       validatorUrl: null,
     },
