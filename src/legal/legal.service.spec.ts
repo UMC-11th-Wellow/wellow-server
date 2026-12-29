@@ -24,34 +24,36 @@ describe('지금 쓰는 동의 문서', () => {
     db = await createTestDb();
     legal = new LegalService(db);
   });
-  beforeEach(() => db.delete(consentDocuments).where(eq(consentDocuments.consentType, 'terms')));
   afterAll(() => db.$client.end());
 
   it('마이그레이션만 하면 7개 항목이 필수부터 정해진 순서로 나온다', async () => {
-    await add('v1', '2027-01-01');
     const documents = await legal.currentDocuments(NOW);
     expect(documents.map((document) => document.consentType)).toEqual(CONSENT_TYPES);
     expect(documents.map((document) => document.required)).toEqual([true, true, true, false, false, false, false]);
   });
 
-  it('시행일이 지난 것 중 가장 최근 버전을 쓴다', async () => {
-    await add('v1', '2027-01-01');
-    await add('v2', '2027-02-01');
-    await add('v3', '2027-04-01');
-    expect(await termsVersion()).toBe('v2');
-  });
+  describe('한 항목에 버전이 여럿이면', () => {
+    beforeEach(() => db.delete(consentDocuments).where(eq(consentDocuments.consentType, 'terms')));
 
-  it('시행일은 한국 시간 자정에 바뀐다', async () => {
-    await add('v1', '2027-01-01');
-    await add('v2', '2027-02-01');
-    expect(await termsVersion(new Date('2027-01-31T14:59:59Z'))).toBe('v1');
-    expect(await termsVersion(new Date('2027-01-31T15:00:00Z'))).toBe('v2');
-  });
+    it('시행일이 지난 것 중 가장 최근 버전을 쓴다', async () => {
+      await add('v1', '2027-01-01');
+      await add('v2', '2027-02-01');
+      await add('v3', '2027-04-01');
+      expect(await termsVersion()).toBe('v2');
+    });
 
-  it('끝난 버전은 쓰지 않고, 끝날 시각이 아직 오지 않았으면 쓴다', async () => {
-    await add('v1', '2027-01-01');
-    await add('v2', '2027-02-01', NOW);
-    expect(await termsVersion(new Date(NOW.getTime() - 1))).toBe('v2');
-    expect(await termsVersion()).toBe('v1');
+    it('시행일은 한국 시간 자정에 바뀐다', async () => {
+      await add('v1', '2027-01-01');
+      await add('v2', '2027-02-01');
+      expect(await termsVersion(new Date('2027-01-31T14:59:59Z'))).toBe('v1');
+      expect(await termsVersion(new Date('2027-01-31T15:00:00Z'))).toBe('v2');
+    });
+
+    it('끝난 버전은 쓰지 않고, 끝날 시각이 아직 오지 않았으면 쓴다', async () => {
+      await add('v1', '2027-01-01');
+      await add('v2', '2027-02-01', NOW);
+      expect(await termsVersion(new Date(NOW.getTime() - 1))).toBe('v2');
+      expect(await termsVersion()).toBe('v1');
+    });
   });
 });

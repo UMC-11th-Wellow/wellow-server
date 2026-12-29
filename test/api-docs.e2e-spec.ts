@@ -136,6 +136,13 @@ describe('API 문서', () => {
     expect(codesOf('get /v1/app/status', 400)).toEqual(['VALIDATION_ERROR']);
   });
 
+  it('IP마다 정한 횟수까지만 받는다', () => {
+    const limits = { 'get /v1/app/status': 60, 'get /v1/legal/documents': 60 };
+    for (const [name, limit] of Object.entries(limits)) {
+      expect(responseOf(name, 429)?.description, name).toContain(`같은 IP에서 1분에 ${limit}번`);
+    }
+  });
+
   it('점검 중에도 답하는 API에는 점검 오류가 나오지 않는다', () => {
     expect(codesOf('get /v1/health', 503)).toEqual(['SERVICE_UNAVAILABLE']);
   });
