@@ -16,4 +16,15 @@ describe('parseEnv', () => {
     expect(parse).toThrow('PORT, DB_PORT, DB_PASSWORD, SENTRY_DSN');
     expect(parse).not.toThrow('secret');
   });
+
+  it('SENTRY_DSN은 비어 있거나 Sentry 주소 모양이어야 하고, 틀려도 값을 드러내지 않는다', () => {
+    for (const SENTRY_DSN of ['', 'https://key@o1.ingest.us.sentry.io/2', 'http://key@localhost:9000/1']) {
+      expect(parseEnv({ ...DB, SENTRY_DSN }).SENTRY_DSN).toBe(SENTRY_DSN);
+    }
+    const noProject = 'https://secret@o1.ingest.sentry.io';
+    for (const SENTRY_DSN of [noProject, `${noProject}/`, `${noProject}/secret`, 'https://o1.ingest.sentry.io/2']) {
+      const parse = () => parseEnv({ ...DB, SENTRY_DSN });
+      expect(parse).toThrow('환경 변수를 확인해 주세요: SENTRY_DSN (.env.example 참고)');
+    }
+  });
 });
