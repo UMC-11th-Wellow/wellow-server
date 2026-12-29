@@ -231,6 +231,13 @@ describe('소셜 로그인', () => {
     get.mockRestore();
   });
 
+  it('재발급은 같은 IP에서 1분에 60번까지만 받는다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-02T00:00:00Z') });
+    const attempt = () => request(app.getHttpServer()).post('/v1/auth/refresh').send({ refreshToken: 'x' });
+    for (let i = 0; i < 60; i++) await attempt().expect(401);
+    await attempt().expect(429);
+  });
+
   it('제공자마다 필요한 값이 없으면 400을 준다', async () => {
     for (const body of [{}, { provider: 'naver', idToken: 'x' }, { provider: 'kakao', idToken: 'x' }]) {
       await post(body).expect(400);

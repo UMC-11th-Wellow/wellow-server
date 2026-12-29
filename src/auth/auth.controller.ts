@@ -39,6 +39,7 @@ export class AuthController {
 
   @Post('refresh')
   @Public()
+  @LimitPerIp(60)
   @HttpCode(200)
   @ApiOperation({
     summary: '토큰 재발급',
