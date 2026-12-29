@@ -90,7 +90,8 @@ describe('DB 테이블', () => {
 
   it('마이그레이션에 코드의 모든 테이블과 컬럼이 있다', async () => {
     expect(tables).toHaveLength(23);
-    for (const table of tables) await expect(db.select().from(table), getTableName(table)).resolves.toEqual([]);
+    for (const table of tables)
+      await expect(db.select().from(table).limit(0), getTableName(table)).resolves.toEqual([]);
   });
 
   it('사용자 데이터 테이블은 모두 탈퇴할 때 함께 지워지게 연결돼 있다', () => {

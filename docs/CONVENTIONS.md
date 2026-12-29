@@ -53,6 +53,7 @@ src/routines/
 | `notifications` | 알림함, 아침 인사 | `notifications.ts` |
 | `subscriptions` | 구독, 결제 | `subscriptions.ts` |
 | `app-status` | 앱 상태(점검, 업데이트, 고객지원) | 없음(환경 변수) |
+| `legal` | 약관·동의 문서 | `consents.ts` |
 
 ## 3. 이름
 
