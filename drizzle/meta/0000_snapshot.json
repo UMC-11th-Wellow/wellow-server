@@ -1,5 +1,5 @@
 {
-  "id": "9d08358e-0ef3-46f4-8dfa-b462dfae8595",
+  "id": "8de5eca2-ac5f-42d6-a46d-589b9c4510e9",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -860,7 +860,7 @@
         },
         "ck_daily_submissions_welly_pose_code": {
           "name": "ck_daily_submissions_welly_pose_code",
-          "value": "\"daily_submissions\".\"welly_pose_code\" in ('welly_01_front', 'welly_02_greet', 'welly_03_cheer', 'welly_04_meditate', 'welly_05_sleep', 'welly_06_tilt')"
+          "value": "\"daily_submissions\".\"welly_pose_code\" in ('welly_01_front', 'welly_02_greet', 'welly_03_cheer', 'welly_04_meditate', 'welly_05_sleep', 'welly_06_tilt', 'welly_07_listen', 'welly_08_read', 'welly_09_stretch')"
         },
         "ck_daily_submissions_reflected": {
           "name": "ck_daily_submissions_reflected",
@@ -1092,7 +1092,7 @@
         },
         "ck_routine_checkins_reasons": {
           "name": "ck_routine_checkins_reasons",
-          "value": "cardinality(\"routine_checkins\".\"reasons\") between 1 and 8 and \"routine_checkins\".\"reasons\" <@ array['no_time', 'tired', 'forgot', 'unmotivated', 'schedule_changed', 'too_high', 'unknown', 'custom']::varchar[]"
+          "value": "cardinality(\"routine_checkins\".\"reasons\") >= 1 and cardinality(\"routine_checkins\".\"reasons\") = (\"routine_checkins\".\"reasons\" @> array['no_time']::varchar[])::int + (\"routine_checkins\".\"reasons\" @> array['tired']::varchar[])::int + (\"routine_checkins\".\"reasons\" @> array['forgot']::varchar[])::int + (\"routine_checkins\".\"reasons\" @> array['unmotivated']::varchar[])::int + (\"routine_checkins\".\"reasons\" @> array['schedule_changed']::varchar[])::int + (\"routine_checkins\".\"reasons\" @> array['too_high']::varchar[])::int + (\"routine_checkins\".\"reasons\" @> array['unknown']::varchar[])::int + (\"routine_checkins\".\"reasons\" @> array['custom']::varchar[])::int"
         },
         "ck_routine_checkins_source": {
           "name": "ck_routine_checkins_source",
@@ -1147,6 +1147,18 @@
         "to_value": {
           "name": "to_value",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "from_category": {
+          "name": "from_category",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_category": {
+          "name": "to_category",
+          "type": "varchar(16)",
           "primaryKey": false,
           "notNull": false
         },
@@ -1244,7 +1256,23 @@
       "checkConstraints": {
         "ck_routine_events_kind": {
           "name": "ck_routine_events_kind",
-          "value": "\"routine_events\".\"kind\" in ('created', 'target_changed', 'days_changed', 'paused', 'resumed')"
+          "value": "\"routine_events\".\"kind\" in ('created', 'target_changed', 'days_changed', 'category_changed', 'paused', 'resumed')"
+        },
+        "ck_routine_events_from_category": {
+          "name": "ck_routine_events_from_category",
+          "value": "\"routine_events\".\"from_category\" in ('body', 'mind', 'sleep', 'relationship', 'hobby', 'space', 'uncategorized')"
+        },
+        "ck_routine_events_to_category": {
+          "name": "ck_routine_events_to_category",
+          "value": "\"routine_events\".\"to_category\" in ('body', 'mind', 'sleep', 'relationship', 'hobby', 'space', 'uncategorized')"
+        },
+        "ck_routine_events_value": {
+          "name": "ck_routine_events_value",
+          "value": "case \"routine_events\".\"kind\"\n        when 'created' then \"routine_events\".\"from_value\" is null and coalesce(\"routine_events\".\"to_value\" >= 1, false)\n        when 'target_changed' then coalesce(\"routine_events\".\"from_value\" >= 1 and \"routine_events\".\"to_value\" >= 1 and \"routine_events\".\"from_value\" <> \"routine_events\".\"to_value\", false)\n        when 'days_changed' then coalesce(\"routine_events\".\"from_value\" between 1 and 127 and \"routine_events\".\"to_value\" between 1 and 127 and \"routine_events\".\"from_value\" <> \"routine_events\".\"to_value\", false)\n        else \"routine_events\".\"from_value\" is null and \"routine_events\".\"to_value\" is null end"
+        },
+        "ck_routine_events_category": {
+          "name": "ck_routine_events_category",
+          "value": "case when \"routine_events\".\"kind\" = 'category_changed' then coalesce(\"routine_events\".\"from_category\" <> \"routine_events\".\"to_category\", false)\n        else \"routine_events\".\"from_category\" is null and \"routine_events\".\"to_category\" is null end"
         }
       },
       "isRLSEnabled": false
@@ -1640,19 +1668,6 @@
         }
       },
       "foreignKeys": {
-        "call_transcripts_call_id_calls_id_fk": {
-          "name": "call_transcripts_call_id_calls_id_fk",
-          "tableFrom": "call_transcripts",
-          "tableTo": "calls",
-          "columnsFrom": [
-            "call_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "call_transcripts_user_id_users_id_fk": {
           "name": "call_transcripts_user_id_users_id_fk",
           "tableFrom": "call_transcripts",
@@ -1662,6 +1677,21 @@
           ],
           "columnsTo": [
             "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "fk_call_transcripts_call": {
+          "name": "fk_call_transcripts_call",
+          "tableFrom": "call_transcripts",
+          "tableTo": "calls",
+          "columnsFrom": [
+            "call_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -1825,19 +1855,6 @@
         }
       },
       "foreignKeys": {
-        "call_turns_call_id_calls_id_fk": {
-          "name": "call_turns_call_id_calls_id_fk",
-          "tableFrom": "call_turns",
-          "tableTo": "calls",
-          "columnsFrom": [
-            "call_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "call_turns_user_id_users_id_fk": {
           "name": "call_turns_user_id_users_id_fk",
           "tableFrom": "call_turns",
@@ -1847,6 +1864,21 @@
           ],
           "columnsTo": [
             "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "fk_call_turns_call": {
+          "name": "fk_call_turns_call",
+          "tableFrom": "call_turns",
+          "tableTo": "calls",
+          "columnsFrom": [
+            "call_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -2175,7 +2207,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "uq_calls_id_user": {
+          "name": "uq_calls_id_user",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "user_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "ck_calls_plan_snapshot": {
@@ -2344,17 +2385,19 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "memories_source_call_id_calls_id_fk": {
-          "name": "memories_source_call_id_calls_id_fk",
+        "fk_memories_source_call": {
+          "name": "fk_memories_source_call",
           "tableFrom": "memories",
           "tableTo": "calls",
           "columnsFrom": [
-            "source_call_id"
+            "source_call_id",
+            "user_id"
           ],
           "columnsTo": [
-            "id"
+            "id",
+            "user_id"
           ],
-          "onDelete": "set null",
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -2608,19 +2651,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "adjustment_proposals_source_call_id_calls_id_fk": {
-          "name": "adjustment_proposals_source_call_id_calls_id_fk",
-          "tableFrom": "adjustment_proposals",
-          "tableTo": "calls",
-          "columnsFrom": [
-            "source_call_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "fk_adjustment_proposals_routine": {
           "name": "fk_adjustment_proposals_routine",
           "tableFrom": "adjustment_proposals",
@@ -2635,10 +2665,34 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "fk_adjustment_proposals_source_call": {
+          "name": "fk_adjustment_proposals_source_call",
+          "tableFrom": "adjustment_proposals",
+          "tableTo": "calls",
+          "columnsFrom": [
+            "source_call_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "uq_adjustment_proposals_id_user": {
+          "name": "uq_adjustment_proposals_id_user",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "user_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "ck_adjustment_proposals_proposal_type": {
@@ -2656,6 +2710,10 @@
         "ck_adjustment_proposals_status": {
           "name": "ck_adjustment_proposals_status",
           "value": "\"adjustment_proposals\".\"status\" in ('pending', 'accepted', 'modified', 'rejected', 'expired')"
+        },
+        "ck_adjustment_proposals_targets": {
+          "name": "ck_adjustment_proposals_targets",
+          "value": "case \"adjustment_proposals\".\"proposal_type\"\n        when 'down' then coalesce(\"adjustment_proposals\".\"to_target\" >= 1 and \"adjustment_proposals\".\"to_target\" < \"adjustment_proposals\".\"from_target\", false)\n        when 'up' then coalesce(\"adjustment_proposals\".\"from_target\" >= 1 and \"adjustment_proposals\".\"to_target\" > \"adjustment_proposals\".\"from_target\", false)\n        else \"adjustment_proposals\".\"from_target\" is null and \"adjustment_proposals\".\"to_target\" is null end"
         },
         "ck_adjustment_proposals_evidence_window_days": {
           "name": "ck_adjustment_proposals_evidence_window_days",
@@ -2888,19 +2946,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "routine_adjustments_proposal_id_adjustment_proposals_id_fk": {
-          "name": "routine_adjustments_proposal_id_adjustment_proposals_id_fk",
-          "tableFrom": "routine_adjustments",
-          "tableTo": "adjustment_proposals",
-          "columnsFrom": [
-            "proposal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "fk_routine_adjustments_routine": {
           "name": "fk_routine_adjustments_routine",
           "tableFrom": "routine_adjustments",
@@ -2914,6 +2959,21 @@
             "user_id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "fk_routine_adjustments_proposal": {
+          "name": "fk_routine_adjustments_proposal",
+          "tableFrom": "routine_adjustments",
+          "tableTo": "adjustment_proposals",
+          "columnsFrom": [
+            "proposal_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -3904,15 +3964,17 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "subscription_transactions_subscription_id_subscriptions_id_fk": {
-          "name": "subscription_transactions_subscription_id_subscriptions_id_fk",
+        "fk_subscription_transactions_subscription": {
+          "name": "fk_subscription_transactions_subscription",
           "tableFrom": "subscription_transactions",
           "tableTo": "subscriptions",
           "columnsFrom": [
-            "subscription_id"
+            "subscription_id",
+            "user_id"
           ],
           "columnsTo": [
-            "id"
+            "id",
+            "user_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -4105,6 +4167,14 @@
           "nullsNotDistinct": false,
           "columns": [
             "original_transaction_id"
+          ]
+        },
+        "uq_subscriptions_id_user": {
+          "name": "uq_subscriptions_id_user",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "user_id"
           ]
         }
       },

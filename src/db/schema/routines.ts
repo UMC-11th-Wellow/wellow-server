@@ -28,6 +28,9 @@ export const WELLY_POSES = [
   'welly_04_meditate',
   'welly_05_sleep',
   'welly_06_tilt',
+  'welly_07_listen',
+  'welly_08_read',
+  'welly_09_stretch',
 ] as const;
 export const CHECKIN_STATUSES = [
   'done',
@@ -50,7 +53,14 @@ export const MISS_REASONS = [
   'custom',
 ] as const;
 export const CHECKIN_SOURCES = ['app', 'call', 'text', 'backfill'] as const;
-export const ROUTINE_EVENT_KINDS = ['created', 'target_changed', 'days_changed', 'paused', 'resumed'] as const;
+export const ROUTINE_EVENT_KINDS = [
+  'created',
+  'target_changed',
+  'days_changed',
+  'category_changed',
+  'paused',
+  'resumed',
+] as const;
 
 /** 사용자 루틴 */
 export const routines = pgTable(
@@ -178,9 +188,13 @@ export const routineCheckins = pgTable(
     oneOf('ck_routine_checkins_status', t.status, CHECKIN_STATUSES),
     check('ck_routine_checkins_target_snapshot', sql`${t.targetSnapshot} >= 1`),
     oneOf('ck_routine_checkins_effort', t.effort, EFFORTS),
+    // 들어 있는 이유의 종류 수와 배열 길이가 같아야 하므로, 목록에 없는 이유와 같은 이유 두 번을 함께 막습니다.
     check(
       'ck_routine_checkins_reasons',
-      sql`cardinality(${t.reasons}) between 1 and 8 and ${t.reasons} <@ array[${quoted(MISS_REASONS)}]::varchar[]`,
+      sql`cardinality(${t.reasons}) >= 1 and cardinality(${t.reasons}) = ${sql.join(
+        MISS_REASONS.map((reason) => sql`(${t.reasons} @> array[${quoted([reason])}]::varchar[])::int`),
+        sql` + `,
+      )}`,
     ),
     oneOf('ck_routine_checkins_source', t.source, CHECKIN_SOURCES),
     check('ck_checkins_effort', sql`${t.effort} IS NULL OR ${t.status} = 'done'`),
@@ -192,8 +206,9 @@ export const routineCheckins = pgTable(
 );
 
 /**
- * 루틴 변경 이력. 지난 날의 목표량과 반복 요일은 지금 값이 아니라 이 이력으로 되짚습니다.
+ * 루틴 변경 이력. 지난 날의 목표량, 반복 요일, 영역은 지금 값이 아니라 이 이력으로 되짚습니다.
  * `fromValue`와 `toValue`는 `created`·`target_changed`에서는 목표량, `days_changed`에서는 요일 비트마스크입니다.
+ * 영역은 `category_changed`의 `fromCategory`와 `toCategory`에 적습니다. 기록이 없는 예정일도 영역별로 세므로 체크인이 아니라 여기에 둡니다.
  */
 export const routineEvents = pgTable(
   'routine_events',
@@ -206,6 +221,8 @@ export const routineEvents = pgTable(
     kind: varchar({ length: 16, enum: ROUTINE_EVENT_KINDS }).notNull(),
     fromValue: integer(),
     toValue: integer(),
+    fromCategory: varchar({ length: 16, enum: ROUTINE_CATEGORIES }),
+    toCategory: varchar({ length: 16, enum: ROUTINE_CATEGORIES }),
     serviceDate: date().notNull(),
     createdAt: createdAt(),
   },
@@ -218,5 +235,21 @@ export const routineEvents = pgTable(
     index('idx_routine_events_user_routine_date').on(t.userId, t.routineId, t.serviceDate),
     index('idx_routine_events_routine').on(t.routineId),
     oneOf('ck_routine_events_kind', t.kind, ROUTINE_EVENT_KINDS),
+    oneOf('ck_routine_events_from_category', t.fromCategory, ROUTINE_CATEGORIES),
+    oneOf('ck_routine_events_to_category', t.toCategory, ROUTINE_CATEGORIES),
+    // 값이 빠지면 지난 날을 되짚을 수 없습니다. CHECK는 결과가 NULL이면 통과시키므로 coalesce로 막습니다.
+    check(
+      'ck_routine_events_value',
+      sql`case ${t.kind}
+        when 'created' then ${t.fromValue} is null and coalesce(${t.toValue} >= 1, false)
+        when 'target_changed' then coalesce(${t.fromValue} >= 1 and ${t.toValue} >= 1 and ${t.fromValue} <> ${t.toValue}, false)
+        when 'days_changed' then coalesce(${t.fromValue} between 1 and 127 and ${t.toValue} between 1 and 127 and ${t.fromValue} <> ${t.toValue}, false)
+        else ${t.fromValue} is null and ${t.toValue} is null end`,
+    ),
+    check(
+      'ck_routine_events_category',
+      sql`case when ${t.kind} = 'category_changed' then coalesce(${t.fromCategory} <> ${t.toCategory}, false)
+        else ${t.fromCategory} is null and ${t.toCategory} is null end`,
+    ),
   ],
 );

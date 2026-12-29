@@ -4,11 +4,13 @@ import {
   char,
   check,
   date,
+  foreignKey,
   index,
   jsonb,
   numeric,
   pgTable,
   smallint,
+  unique,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -52,6 +54,8 @@ export const subscriptions = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    // 결제 내역이 (subscription_id, user_id)로 연결해, 다른 사용자의 구독을 가리키지 못하게 합니다.
+    unique('uq_subscriptions_id_user').on(t.id, t.userId),
     index('idx_subscriptions_user_status').on(t.userId, t.status, t.currentPeriodEndAt.desc().nullsFirst()),
     oneOf('ck_subscriptions_store', t.store, STORES),
     oneOf('ck_subscriptions_status', t.status, SUBSCRIPTION_STATUSES),
@@ -69,9 +73,7 @@ export const subscriptionTransactions = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    subscriptionId: uuid()
-      .notNull()
-      .references(() => subscriptions.id, { onDelete: 'cascade' }),
+    subscriptionId: uuid().notNull(),
     transactionId: varchar({ length: 128 }).notNull().unique('uq_subscription_transactions_transaction_id'),
     productId: varchar({ length: 128 }).notNull(),
     kind: varchar({ length: 16, enum: TRANSACTION_KINDS }).notNull(),
@@ -82,6 +84,11 @@ export const subscriptionTransactions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    foreignKey({
+      name: 'fk_subscription_transactions_subscription',
+      columns: [t.subscriptionId, t.userId],
+      foreignColumns: [subscriptions.id, subscriptions.userId],
+    }).onDelete('cascade'),
     index('idx_sub_transactions_user').on(t.userId, t.purchasedAt.desc().nullsFirst()),
     index('idx_sub_transactions_subscription').on(t.subscriptionId, t.purchasedAt.desc().nullsFirst()),
     oneOf('ck_subscription_transactions_kind', t.kind, TRANSACTION_KINDS),

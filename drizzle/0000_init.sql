@@ -100,7 +100,7 @@ CREATE TABLE "daily_submissions" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "ck_daily_submissions_reflection_type" CHECK ("daily_submissions"."reflection_type" in ('none', 'call', 'text')),
 	CONSTRAINT "ck_daily_submissions_condition_score" CHECK ("daily_submissions"."condition_score" BETWEEN 1 AND 5),
-	CONSTRAINT "ck_daily_submissions_welly_pose_code" CHECK ("daily_submissions"."welly_pose_code" in ('welly_01_front', 'welly_02_greet', 'welly_03_cheer', 'welly_04_meditate', 'welly_05_sleep', 'welly_06_tilt')),
+	CONSTRAINT "ck_daily_submissions_welly_pose_code" CHECK ("daily_submissions"."welly_pose_code" in ('welly_01_front', 'welly_02_greet', 'welly_03_cheer', 'welly_04_meditate', 'welly_05_sleep', 'welly_06_tilt', 'welly_07_listen', 'welly_08_read', 'welly_09_stretch')),
 	CONSTRAINT "ck_daily_submissions_reflected" CHECK (("daily_submissions"."reflection_type" = 'none') = ("daily_submissions"."reflected_at" IS NULL))
 );
 --> statement-breakpoint
@@ -121,7 +121,7 @@ CREATE TABLE "routine_checkins" (
 	CONSTRAINT "ck_routine_checkins_status" CHECK ("routine_checkins"."status" in ('done', 'partial', 'missed', 'planned', 'unsubmitted', 'unconfirmed', 'paused')),
 	CONSTRAINT "ck_routine_checkins_target_snapshot" CHECK ("routine_checkins"."target_snapshot" >= 1),
 	CONSTRAINT "ck_routine_checkins_effort" CHECK ("routine_checkins"."effort" in ('easy', 'ok', 'hard')),
-	CONSTRAINT "ck_routine_checkins_reasons" CHECK (cardinality("routine_checkins"."reasons") between 1 and 8 and "routine_checkins"."reasons" <@ array['no_time', 'tired', 'forgot', 'unmotivated', 'schedule_changed', 'too_high', 'unknown', 'custom']::varchar[]),
+	CONSTRAINT "ck_routine_checkins_reasons" CHECK (cardinality("routine_checkins"."reasons") >= 1 and cardinality("routine_checkins"."reasons") = ("routine_checkins"."reasons" @> array['no_time']::varchar[])::int + ("routine_checkins"."reasons" @> array['tired']::varchar[])::int + ("routine_checkins"."reasons" @> array['forgot']::varchar[])::int + ("routine_checkins"."reasons" @> array['unmotivated']::varchar[])::int + ("routine_checkins"."reasons" @> array['schedule_changed']::varchar[])::int + ("routine_checkins"."reasons" @> array['too_high']::varchar[])::int + ("routine_checkins"."reasons" @> array['unknown']::varchar[])::int + ("routine_checkins"."reasons" @> array['custom']::varchar[])::int),
 	CONSTRAINT "ck_routine_checkins_source" CHECK ("routine_checkins"."source" in ('app', 'call', 'text', 'backfill')),
 	CONSTRAINT "ck_checkins_effort" CHECK ("routine_checkins"."effort" IS NULL OR "routine_checkins"."status" = 'done'),
 	CONSTRAINT "ck_checkins_reasons" CHECK (("routine_checkins"."reasons" IS NULL AND "routine_checkins"."reason_text" IS NULL) OR "routine_checkins"."status" IN ('partial','missed'))
@@ -134,9 +134,20 @@ CREATE TABLE "routine_events" (
 	"kind" varchar(16) NOT NULL,
 	"from_value" integer,
 	"to_value" integer,
+	"from_category" varchar(16),
+	"to_category" varchar(16),
 	"service_date" date NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "ck_routine_events_kind" CHECK ("routine_events"."kind" in ('created', 'target_changed', 'days_changed', 'paused', 'resumed'))
+	CONSTRAINT "ck_routine_events_kind" CHECK ("routine_events"."kind" in ('created', 'target_changed', 'days_changed', 'category_changed', 'paused', 'resumed')),
+	CONSTRAINT "ck_routine_events_from_category" CHECK ("routine_events"."from_category" in ('body', 'mind', 'sleep', 'relationship', 'hobby', 'space', 'uncategorized')),
+	CONSTRAINT "ck_routine_events_to_category" CHECK ("routine_events"."to_category" in ('body', 'mind', 'sleep', 'relationship', 'hobby', 'space', 'uncategorized')),
+	CONSTRAINT "ck_routine_events_value" CHECK (case "routine_events"."kind"
+        when 'created' then "routine_events"."from_value" is null and coalesce("routine_events"."to_value" >= 1, false)
+        when 'target_changed' then coalesce("routine_events"."from_value" >= 1 and "routine_events"."to_value" >= 1 and "routine_events"."from_value" <> "routine_events"."to_value", false)
+        when 'days_changed' then coalesce("routine_events"."from_value" between 1 and 127 and "routine_events"."to_value" between 1 and 127 and "routine_events"."from_value" <> "routine_events"."to_value", false)
+        else "routine_events"."from_value" is null and "routine_events"."to_value" is null end),
+	CONSTRAINT "ck_routine_events_category" CHECK (case when "routine_events"."kind" = 'category_changed' then coalesce("routine_events"."from_category" <> "routine_events"."to_category", false)
+        else "routine_events"."from_category" is null and "routine_events"."to_category" is null end)
 );
 --> statement-breakpoint
 CREATE TABLE "routines" (
@@ -257,6 +268,7 @@ CREATE TABLE "calls" (
 	"ended_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "uq_calls_id_user" UNIQUE("id","user_id"),
 	CONSTRAINT "ck_calls_plan_snapshot" CHECK ("calls"."plan_snapshot" in ('free', 'trial', 'plus')),
 	CONSTRAINT "ck_calls_tone_effective" CHECK ("calls"."tone_effective" in ('gentle', 'friendly', 'strict')),
 	CONSTRAINT "ck_calls_client_platform" CHECK ("calls"."client_platform" in ('ios', 'android')),
@@ -304,10 +316,15 @@ CREATE TABLE "adjustment_proposals" (
 	"expires_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "uq_adjustment_proposals_id_user" UNIQUE("id","user_id"),
 	CONSTRAINT "ck_adjustment_proposals_proposal_type" CHECK ("adjustment_proposals"."proposal_type" in ('down', 'up', 'cue', 'rest', 'method')),
 	CONSTRAINT "ck_adjustment_proposals_path" CHECK ("adjustment_proposals"."path" in ('immediate', 'cumulative', 'repeated_reason', 'direct_too_high', 'floor_method', 'calendar_tomorrow', 'raise')),
 	CONSTRAINT "ck_adjustment_proposals_default_duration_kind" CHECK ("adjustment_proposals"."default_duration_kind" in ('tomorrow_only', 'this_week', 'custom_date', 'permanent')),
 	CONSTRAINT "ck_adjustment_proposals_status" CHECK ("adjustment_proposals"."status" in ('pending', 'accepted', 'modified', 'rejected', 'expired')),
+	CONSTRAINT "ck_adjustment_proposals_targets" CHECK (case "adjustment_proposals"."proposal_type"
+        when 'down' then coalesce("adjustment_proposals"."to_target" >= 1 and "adjustment_proposals"."to_target" < "adjustment_proposals"."from_target", false)
+        when 'up' then coalesce("adjustment_proposals"."from_target" >= 1 and "adjustment_proposals"."to_target" > "adjustment_proposals"."from_target", false)
+        else "adjustment_proposals"."from_target" is null and "adjustment_proposals"."to_target" is null end),
 	CONSTRAINT "ck_adjustment_proposals_evidence_window_days" CHECK ("adjustment_proposals"."evidence_window_days" >= 1),
 	CONSTRAINT "ck_adjustment_proposals_evidence_count" CHECK ("adjustment_proposals"."evidence_count" >= 1),
 	CONSTRAINT "ck_adjustment_proposals_evidence_reason" CHECK ("adjustment_proposals"."evidence_reason" in ('no_time', 'tired', 'forgot', 'unmotivated', 'schedule_changed', 'too_high', 'unknown', 'custom')),
@@ -461,6 +478,7 @@ CREATE TABLE "subscriptions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "uq_subscriptions_original_transaction_id" UNIQUE("original_transaction_id"),
+	CONSTRAINT "uq_subscriptions_id_user" UNIQUE("id","user_id"),
 	CONSTRAINT "ck_subscriptions_store" CHECK ("subscriptions"."store" in ('apple')),
 	CONSTRAINT "ck_subscriptions_status" CHECK ("subscriptions"."status" in ('active', 'canceled_pending_expiry', 'expired', 'billing_retry', 'grace_period', 'revoked')),
 	CONSTRAINT "ck_subscriptions_environment" CHECK ("subscriptions"."environment" in ('Production', 'Sandbox')),
@@ -478,26 +496,26 @@ ALTER TABLE "routine_checkins" ADD CONSTRAINT "fk_routine_checkins_routine" FORE
 ALTER TABLE "routine_events" ADD CONSTRAINT "routine_events_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "routine_events" ADD CONSTRAINT "fk_routine_events_routine" FOREIGN KEY ("routine_id","user_id") REFERENCES "public"."routines"("id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "routines" ADD CONSTRAINT "routines_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "call_transcripts" ADD CONSTRAINT "call_transcripts_call_id_calls_id_fk" FOREIGN KEY ("call_id") REFERENCES "public"."calls"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "call_transcripts" ADD CONSTRAINT "call_transcripts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "call_turns" ADD CONSTRAINT "call_turns_call_id_calls_id_fk" FOREIGN KEY ("call_id") REFERENCES "public"."calls"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "call_transcripts" ADD CONSTRAINT "fk_call_transcripts_call" FOREIGN KEY ("call_id","user_id") REFERENCES "public"."calls"("id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "call_turns" ADD CONSTRAINT "call_turns_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "call_turns" ADD CONSTRAINT "fk_call_turns_call" FOREIGN KEY ("call_id","user_id") REFERENCES "public"."calls"("id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "calls" ADD CONSTRAINT "calls_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memories" ADD CONSTRAINT "memories_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "memories" ADD CONSTRAINT "memories_source_call_id_calls_id_fk" FOREIGN KEY ("source_call_id") REFERENCES "public"."calls"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "memories" ADD CONSTRAINT "fk_memories_source_call" FOREIGN KEY ("source_call_id","user_id") REFERENCES "public"."calls"("id","user_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "adjustment_proposals" ADD CONSTRAINT "adjustment_proposals_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "adjustment_proposals" ADD CONSTRAINT "adjustment_proposals_source_call_id_calls_id_fk" FOREIGN KEY ("source_call_id") REFERENCES "public"."calls"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "adjustment_proposals" ADD CONSTRAINT "fk_adjustment_proposals_routine" FOREIGN KEY ("routine_id","user_id") REFERENCES "public"."routines"("id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "adjustment_proposals" ADD CONSTRAINT "fk_adjustment_proposals_source_call" FOREIGN KEY ("source_call_id","user_id") REFERENCES "public"."calls"("id","user_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "routine_adjustments" ADD CONSTRAINT "routine_adjustments_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "routine_adjustments" ADD CONSTRAINT "routine_adjustments_proposal_id_adjustment_proposals_id_fk" FOREIGN KEY ("proposal_id") REFERENCES "public"."adjustment_proposals"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "routine_adjustments" ADD CONSTRAINT "fk_routine_adjustments_routine" FOREIGN KEY ("routine_id","user_id") REFERENCES "public"."routines"("id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "routine_adjustments" ADD CONSTRAINT "fk_routine_adjustments_proposal" FOREIGN KEY ("proposal_id","user_id") REFERENCES "public"."adjustment_proposals"("id","user_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notification_day_states" ADD CONSTRAINT "notification_day_states_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notification_settings" ADD CONSTRAINT "notification_settings_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "souvenirs" ADD CONSTRAINT "souvenirs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "souvenirs" ADD CONSTRAINT "souvenirs_routine_id_routines_id_fk" FOREIGN KEY ("routine_id") REFERENCES "public"."routines"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscription_transactions" ADD CONSTRAINT "subscription_transactions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "subscription_transactions" ADD CONSTRAINT "subscription_transactions_subscription_id_subscriptions_id_fk" FOREIGN KEY ("subscription_id") REFERENCES "public"."subscriptions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "subscription_transactions" ADD CONSTRAINT "fk_subscription_transactions_subscription" FOREIGN KEY ("subscription_id","user_id") REFERENCES "public"."subscriptions"("id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_device_tokens_active_token" ON "device_tokens" USING btree ("token_type","token") WHERE "device_tokens"."is_active" = true;--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_device_tokens_user_device_type" ON "device_tokens" USING btree ("user_id","device_id","token_type");--> statement-breakpoint

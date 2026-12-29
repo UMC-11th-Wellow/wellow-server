@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, date, index, pgTable, smallint, uuid, varchar } from 'drizzle-orm/pg-core';
+import { check, date, foreignKey, index, pgTable, smallint, uuid, varchar } from 'drizzle-orm/pg-core';
 import { createdAt, id, oneOf, updatedAt } from './columns.js';
 import { calls } from './calls.js';
 import { users } from './users.js';
@@ -18,12 +18,17 @@ export const memories = pgTable(
     text: varchar({ length: 80 }).notNull(),
     createdOn: date().notNull(),
     updatedOn: date().notNull(),
-    sourceCallId: uuid().references(() => calls.id, { onDelete: 'set null' }),
+    sourceCallId: uuid(),
     mentionCount: smallint().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
+    foreignKey({
+      name: 'fk_memories_source_call',
+      columns: [t.sourceCallId, t.userId],
+      foreignColumns: [calls.id, calls.userId],
+    }),
     index('idx_memories_user_layer_updated').on(t.userId, t.layer, t.updatedOn.desc().nullsFirst()),
     index('idx_memories_source_call').on(t.sourceCallId),
     oneOf('ck_memories_layer', t.layer, MEMORY_LAYERS),

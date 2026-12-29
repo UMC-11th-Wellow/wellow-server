@@ -46,6 +46,45 @@ describe('DB 테이블', () => {
     agendaJson: {},
   });
 
+  const newTranscript = (userId: string, callId: string) => ({
+    userId,
+    callId,
+    seq: 0,
+    turnNo: 0,
+    speaker: 'user' as const,
+    text: '물을 세 잔 마셨어',
+    atSec: '1.0',
+    expiresAt: new Date(),
+  });
+
+  const newMemory = (userId: string, sourceCallId: string) => ({
+    userId,
+    sourceCallId,
+    layer: 'daily' as const,
+    text: '물을 세 잔 마심',
+    createdOn: today,
+    updatedOn: today,
+  });
+
+  const newSubscription = (userId: string) => ({
+    userId,
+    originalTransactionId: userId,
+    productId: 'plus',
+    status: 'active' as const,
+    currentPeriodEndAt: new Date(),
+  });
+
+  const newTransaction = (userId: string, subscriptionId: string) => ({
+    userId,
+    subscriptionId,
+    transactionId: userId,
+    productId: 'plus',
+    kind: 'purchase' as const,
+    amount: '5900',
+    currency: 'KRW',
+    purchasedAt: new Date(),
+  });
+
   /** 저장이 그 제약 때문에 거부됐는지 봅니다. 다른 이유로 실패하면 테스트도 실패합니다. */
   const rejectedBy = (constraint: string) => ({ cause: expect.objectContaining({ constraint }) as unknown });
 
@@ -71,6 +110,10 @@ describe('DB 테이블', () => {
       const { id: routineId } = await addRoutine(userId);
       const [call] = await db.insert(schema.calls).values(newCall(userId)).returning();
       await db.insert(schema.callTurns).values({ callId: call.id, turnNo: 1, userId });
+      await db.insert(schema.callTranscripts).values(newTranscript(userId, call.id));
+      await db.insert(schema.memories).values(newMemory(userId, call.id));
+      const [subscription] = await db.insert(schema.subscriptions).values(newSubscription(userId)).returning();
+      await db.insert(schema.subscriptionTransactions).values(newTransaction(userId, subscription.id));
       await db
         .insert(schema.routineCheckins)
         .values({ userId, routineId, serviceDate: today, status: 'done', targetSnapshot: 5 });
@@ -83,6 +126,8 @@ describe('DB 테이블', () => {
           serviceDate: today,
           proposalType: schema.PROPOSAL_TYPES[0],
           path: schema.PROPOSAL_PATHS[0],
+          fromTarget: 5,
+          toTarget: 3,
           expiresAt: new Date(),
         })
         .returning();
@@ -101,8 +146,18 @@ describe('DB 테이블', () => {
 
     await db.delete(schema.users).where(eq(schema.users.id, user.id));
 
-    const { routines, calls, callTurns, routineCheckins, adjustmentProposals, routineAdjustments } = schema;
-    for (const table of [routines, calls, callTurns, routineCheckins, adjustmentProposals, routineAdjustments]) {
+    for (const table of [
+      schema.routines,
+      schema.calls,
+      schema.callTurns,
+      schema.callTranscripts,
+      schema.memories,
+      schema.routineCheckins,
+      schema.adjustmentProposals,
+      schema.routineAdjustments,
+      schema.subscriptions,
+      schema.subscriptionTransactions,
+    ]) {
       const rows = await db.select({ userId: table.userId }).from(table);
       expect(rows, getTableName(table)).toEqual([{ userId: other.id }]);
     }
@@ -170,8 +225,9 @@ describe('DB 테이블', () => {
 
     await expect(add('missed', ['bored'])).rejects.toMatchObject(rejectedBy('ck_routine_checkins_reasons'));
     await expect(add('missed', [])).rejects.toMatchObject(rejectedBy('ck_routine_checkins_reasons'));
+    await expect(add('missed', ['tired', 'tired'])).rejects.toMatchObject(rejectedBy('ck_routine_checkins_reasons'));
     await expect(add('done', ['tired'])).rejects.toMatchObject(rejectedBy('ck_checkins_reasons'));
-    await add('missed', ['tired', 'too_high']);
+    await add('missed', [...schema.MISS_REASONS]);
     await expect(add('missed', ['tired'])).rejects.toMatchObject(rejectedBy('uq_routine_checkins_user_routine_date'));
   });
 
@@ -185,6 +241,8 @@ describe('DB 테이블', () => {
         serviceDate: today,
         proposalType: 'down',
         path: 'repeated_reason',
+        fromTarget: 5,
+        toTarget: 3,
         expiresAt: new Date(),
         ...values,
       });
@@ -197,6 +255,33 @@ describe('DB 테이블', () => {
     await expect(add(evidence)).rejects.toMatchObject(rejected);
     await expect(add({ ...evidence, path: 'cumulative', evidenceReason: 'no_time' })).rejects.toMatchObject(rejected);
     await expect(add({ path: 'cumulative', evidenceCount: 3 })).rejects.toMatchObject(rejected);
+  });
+
+  it('제안의 목표량은 줄이기와 늘리기에만, 방향에 맞게 저장한다', async () => {
+    const { id: userId } = await addUser();
+    const { id: routineId } = await addRoutine(userId);
+    const add = (proposalType: (typeof schema.PROPOSAL_TYPES)[number], fromTarget?: number, toTarget?: number) =>
+      db.insert(schema.adjustmentProposals).values({
+        userId,
+        routineId,
+        serviceDate: today,
+        proposalType,
+        path: 'immediate',
+        fromTarget,
+        toTarget,
+        expiresAt: new Date(),
+      });
+
+    await add('down', 5, 3);
+    await add('up', 3, 5);
+    await add('cue');
+    const rejected = rejectedBy('ck_adjustment_proposals_targets');
+    await expect(add('down')).rejects.toMatchObject(rejected);
+    await expect(add('down', 5)).rejects.toMatchObject(rejected);
+    await expect(add('down', 5, 0)).rejects.toMatchObject(rejected);
+    await expect(add('down', 3, 5)).rejects.toMatchObject(rejected);
+    await expect(add('up', 5, 3)).rejects.toMatchObject(rejected);
+    await expect(add('rest', 5, 3)).rejects.toMatchObject(rejected);
   });
 
   it('월간 앨범 알림은 같은 날 한 번만 저장한다', async () => {
@@ -257,6 +342,8 @@ describe('DB 테이블', () => {
         serviceDate: today,
         proposalType: 'down',
         path: 'immediate',
+        fromTarget: 5,
+        toTarget: 3,
         expiresAt: new Date(),
       }),
     ).rejects.toMatchObject(rejectedBy('fk_adjustment_proposals_routine'));
@@ -271,6 +358,112 @@ describe('DB 테이블', () => {
         startsOn: today,
       }),
     ).rejects.toMatchObject(rejectedBy('fk_routine_adjustments_routine'));
+  });
+
+  it('통화·제안·구독에 딸린 기록은 다른 사용자의 것에 연결할 수 없다', async () => {
+    const [owner, other] = [await addUser(), await addUser()];
+    const { id: ownerRoutineId } = await addRoutine(owner.id);
+    const { id: otherRoutineId } = await addRoutine(other.id);
+    const [call] = await db.insert(schema.calls).values(newCall(owner.id)).returning();
+    const [subscription] = await db.insert(schema.subscriptions).values(newSubscription(owner.id)).returning();
+    const newProposal = (userId: string, routineId: string) => ({
+      userId,
+      routineId,
+      serviceDate: today,
+      proposalType: 'cue' as const,
+      path: 'immediate' as const,
+      expiresAt: new Date(),
+    });
+    const [proposal] = await db
+      .insert(schema.adjustmentProposals)
+      .values(newProposal(owner.id, ownerRoutineId))
+      .returning();
+
+    await expect(
+      db.insert(schema.callTurns).values({ userId: other.id, callId: call.id, turnNo: 1 }),
+    ).rejects.toMatchObject(rejectedBy('fk_call_turns_call'));
+    await expect(db.insert(schema.callTranscripts).values(newTranscript(other.id, call.id))).rejects.toMatchObject(
+      rejectedBy('fk_call_transcripts_call'),
+    );
+    await expect(db.insert(schema.memories).values(newMemory(other.id, call.id))).rejects.toMatchObject(
+      rejectedBy('fk_memories_source_call'),
+    );
+    await expect(
+      db.insert(schema.adjustmentProposals).values({ ...newProposal(other.id, otherRoutineId), sourceCallId: call.id }),
+    ).rejects.toMatchObject(rejectedBy('fk_adjustment_proposals_source_call'));
+    await expect(
+      db.insert(schema.routineAdjustments).values({
+        userId: other.id,
+        routineId: otherRoutineId,
+        proposalId: proposal.id,
+        adjustmentType: 'manual',
+        durationKind: 'permanent',
+        fromTarget: 5,
+        toTarget: 3,
+        promiseText: '세 잔만 마시기',
+        startsOn: today,
+      }),
+    ).rejects.toMatchObject(rejectedBy('fk_routine_adjustments_proposal'));
+    await expect(
+      db.insert(schema.subscriptionTransactions).values(newTransaction(other.id, subscription.id)),
+    ).rejects.toMatchObject(rejectedBy('fk_subscription_transactions_subscription'));
+  });
+
+  it('루틴 변경 이력은 종류에 맞는 값이 있어야 저장한다', async () => {
+    const { id: userId } = await addUser();
+    const { id: routineId } = await addRoutine(userId);
+    type Event = typeof schema.routineEvents.$inferInsert;
+    const add = (values: Pick<Event, 'kind'> & Partial<Event>) =>
+      db.insert(schema.routineEvents).values({ userId, routineId, serviceDate: today, ...values });
+
+    await add({ kind: 'created', toValue: 5 });
+    await add({ kind: 'target_changed', fromValue: 5, toValue: 3 });
+    await add({ kind: 'days_changed', fromValue: 127, toValue: 62 });
+    await add({ kind: 'category_changed', fromCategory: 'uncategorized', toCategory: 'body' });
+    await add({ kind: 'paused' });
+
+    const badValue = rejectedBy('ck_routine_events_value');
+    await expect(add({ kind: 'created' })).rejects.toMatchObject(badValue);
+    await expect(add({ kind: 'target_changed', toValue: 3 })).rejects.toMatchObject(badValue);
+    await expect(add({ kind: 'days_changed' })).rejects.toMatchObject(badValue);
+    await expect(add({ kind: 'days_changed', fromValue: 62, toValue: 128 })).rejects.toMatchObject(badValue);
+    await expect(add({ kind: 'days_changed', fromValue: 62, toValue: 62 })).rejects.toMatchObject(badValue);
+    await expect(add({ kind: 'paused', toValue: 5 })).rejects.toMatchObject(badValue);
+    const badCategory = rejectedBy('ck_routine_events_category');
+    await expect(add({ kind: 'category_changed', toCategory: 'body' })).rejects.toMatchObject(badCategory);
+    await expect(add({ kind: 'resumed', toCategory: 'body' })).rejects.toMatchObject(badCategory);
+  });
+
+  it('영역을 바꿔도 지난 날의 영역을 이력으로 되짚을 수 있다', async () => {
+    const { id: userId } = await addUser();
+    const { id: routineId } = await addRoutine(userId);
+    const { routineEvents } = schema;
+    await db.insert(routineEvents).values({
+      userId,
+      routineId,
+      kind: 'category_changed',
+      fromCategory: 'uncategorized',
+      toCategory: 'body',
+      serviceDate: today,
+    });
+
+    const categoryOn = async (date: string) => {
+      const [next] = await db
+        .select()
+        .from(routineEvents)
+        .where(
+          and(
+            eq(routineEvents.routineId, routineId),
+            eq(routineEvents.kind, 'category_changed'),
+            gt(routineEvents.serviceDate, date),
+          ),
+        )
+        .orderBy(routineEvents.serviceDate, routineEvents.createdAt)
+        .limit(1);
+      return next?.fromCategory ?? 'body';
+    };
+    expect(await categoryOn('2027-01-03')).toBe('uncategorized');
+    expect(await categoryOn(today)).toBe('body');
   });
 
   it('반복 요일을 바꿔도 지난 날의 요일을 이력으로 되짚을 수 있다', async () => {

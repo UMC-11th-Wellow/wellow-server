@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -11,6 +12,7 @@ import {
   primaryKey,
   smallint,
   text,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -68,6 +70,8 @@ export const calls = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    // 통화에 딸린 기록이 (call_id, user_id)로 연결해, 다른 사용자의 통화를 가리키지 못하게 합니다.
+    unique('uq_calls_id_user').on(t.id, t.userId),
     uniqueIndex('uq_calls_user_in_progress')
       .on(t.userId)
       .where(sql`${t.status} IN ('created','connected')`),
@@ -90,9 +94,7 @@ export const callTranscripts = pgTable(
   'call_transcripts',
   {
     id: id(),
-    callId: uuid()
-      .notNull()
-      .references(() => calls.id, { onDelete: 'cascade' }),
+    callId: uuid().notNull(),
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -105,6 +107,11 @@ export const callTranscripts = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    foreignKey({
+      name: 'fk_call_transcripts_call',
+      columns: [t.callId, t.userId],
+      foreignColumns: [calls.id, calls.userId],
+    }).onDelete('cascade'),
     uniqueIndex('uq_call_transcripts_call_seq').on(t.callId, t.seq),
     index('idx_call_transcripts_expires').on(t.expiresAt),
     index('idx_call_transcripts_user').on(t.userId),
@@ -119,9 +126,7 @@ export const callTranscripts = pgTable(
 export const callTurns = pgTable(
   'call_turns',
   {
-    callId: uuid()
-      .notNull()
-      .references(() => calls.id, { onDelete: 'cascade' }),
+    callId: uuid().notNull(),
     turnNo: integer().notNull(),
     userId: uuid()
       .notNull()
@@ -141,6 +146,11 @@ export const callTurns = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.callId, t.turnNo] }),
+    foreignKey({
+      name: 'fk_call_turns_call',
+      columns: [t.callId, t.userId],
+      foreignColumns: [calls.id, calls.userId],
+    }).onDelete('cascade'),
     index('idx_call_turns_created').on(t.createdAt),
     index('idx_call_turns_user').on(t.userId),
     check('ck_call_turns_turn_no', sql`${t.turnNo} >= 0`),

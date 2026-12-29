@@ -7,6 +7,7 @@ import {
   integer,
   pgTable,
   smallint,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -48,7 +49,7 @@ export const adjustmentProposals = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     routineId: uuid().notNull(),
-    sourceCallId: uuid().references(() => calls.id, { onDelete: 'set null' }),
+    sourceCallId: uuid(),
     serviceDate: date().notNull(),
     proposalType: varchar({ length: 16, enum: PROPOSAL_TYPES }).notNull(),
     path: varchar({ length: 24, enum: PROPOSAL_PATHS }).notNull(),
@@ -71,6 +72,13 @@ export const adjustmentProposals = pgTable(
       columns: [t.routineId, t.userId],
       foreignColumns: [routines.id, routines.userId],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'fk_adjustment_proposals_source_call',
+      columns: [t.sourceCallId, t.userId],
+      foreignColumns: [calls.id, calls.userId],
+    }),
+    // 조정이 (proposal_id, user_id)로 연결해, 다른 사용자의 제안을 가리키지 못하게 합니다.
+    unique('uq_adjustment_proposals_id_user').on(t.id, t.userId),
     index('idx_proposals_user_status').on(t.userId, t.status, t.expiresAt),
     index('idx_proposals_cooldown')
       .on(t.userId, t.routineId, t.proposalType, t.decidedServiceDate.desc().nullsFirst())
@@ -81,6 +89,14 @@ export const adjustmentProposals = pgTable(
     oneOf('ck_adjustment_proposals_path', t.path, PROPOSAL_PATHS),
     oneOf('ck_adjustment_proposals_default_duration_kind', t.defaultDurationKind, DURATION_KINDS),
     oneOf('ck_adjustment_proposals_status', t.status, PROPOSAL_STATUSES),
+    // 목표량은 줄이기와 늘리기 제안에만 있습니다. CHECK는 결과가 NULL이면 통과시키므로 coalesce로 막습니다.
+    check(
+      'ck_adjustment_proposals_targets',
+      sql`case ${t.proposalType}
+        when 'down' then coalesce(${t.toTarget} >= 1 and ${t.toTarget} < ${t.fromTarget}, false)
+        when 'up' then coalesce(${t.fromTarget} >= 1 and ${t.toTarget} > ${t.fromTarget}, false)
+        else ${t.fromTarget} is null and ${t.toTarget} is null end`,
+    ),
     check('ck_adjustment_proposals_evidence_window_days', sql`${t.evidenceWindowDays} >= 1`),
     check('ck_adjustment_proposals_evidence_count', sql`${t.evidenceCount} >= 1`),
     oneOf('ck_adjustment_proposals_evidence_reason', t.evidenceReason, MISS_REASONS),
@@ -100,7 +116,7 @@ export const routineAdjustments = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     routineId: uuid().notNull(),
-    proposalId: uuid().references(() => adjustmentProposals.id, { onDelete: 'set null' }),
+    proposalId: uuid(),
     adjustmentType: varchar({ length: 24, enum: ADJUSTMENT_TYPES }).notNull(),
     durationKind: varchar({ length: 16, enum: DURATION_KINDS }).notNull(),
     fromTarget: integer().notNull(),
@@ -120,6 +136,11 @@ export const routineAdjustments = pgTable(
       columns: [t.routineId, t.userId],
       foreignColumns: [routines.id, routines.userId],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'fk_routine_adjustments_proposal',
+      columns: [t.proposalId, t.userId],
+      foreignColumns: [adjustmentProposals.id, adjustmentProposals.userId],
+    }),
     uniqueIndex('uq_routine_adjustments_proposal')
       .on(t.proposalId)
       .where(sql`${t.proposalId} IS NOT NULL`),
