@@ -4,6 +4,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
 import { REDIS } from '../redis/redis.module.js';
 import type { Redis } from '../redis/redis.module.js';
+import { ApiErrors } from './api-docs.js';
 import { AppError, describeError } from './errors.js';
 
 const WINDOW_SECONDS = 60;
@@ -43,4 +44,8 @@ export class IpRateLimitGuard implements CanActivate {
 
 /** 같은 IP에서 1분에 `limit`번까지만 받습니다. 넘으면 `429 RATE_LIMITED`입니다. */
 export const LimitPerIp = (limit: number) =>
-  applyDecorators(SetMetadata(RATE_LIMIT, limit), UseGuards(IpRateLimitGuard));
+  applyDecorators(
+    SetMetadata(RATE_LIMIT, limit),
+    UseGuards(IpRateLimitGuard),
+    ApiErrors({ RATE_LIMITED: `같은 IP에서 1분에 ${limit}번을 넘음` }),
+  );

@@ -15,7 +15,7 @@ export class HealthController {
   @Get()
   @AllowDuringMaintenance()
   @ApiOperation({ summary: '서버와 DB가 살아 있는지 확인' })
-  @ApiOkResponse({ standardSchema: successOf(HealthSchema) })
+  @ApiOkResponse({ description: 'DB까지 답함', standardSchema: successOf(HealthSchema) })
   async check(): Promise<z.infer<typeof HealthSchema>> {
     await this.health.checkDb();
     return { status: 'ok' };

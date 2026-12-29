@@ -52,6 +52,16 @@ describe('앱 상태 조회', () => {
     });
   });
 
+  it('고객지원 연락처와 스토어 주소는 환경 변수에 적은 값이 나온다', async () => {
+    const env = { SUPPORT_EMAIL: 'help@example.com', APP_STORE_URL: 'https://apps.apple.com/app/id1' };
+    await start(env);
+    const { body } = await get().expect(200);
+    expect(body.result).toMatchObject({
+      storeUrl: env.APP_STORE_URL,
+      support: { email: env.SUPPORT_EMAIL, helpUrl: null },
+    });
+  });
+
   it('최소 버전보다 낮을 때만 업데이트가 필요하다고 답한다', async () => {
     await start({ APP_MINIMUM_VERSION: '1.10.0' });
     const updateRequired = async (version: string) => (await get(version).expect(200)).body.result.updateRequired;
