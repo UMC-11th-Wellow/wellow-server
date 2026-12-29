@@ -156,6 +156,10 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 ## 10. 로그와 보안
 
 - 로그는 Nest `Logger`로 남깁니다. `userId`, `requestId` 같은 식별자와 상태만 적고 대화 내용, 이메일, 토큰은 적지 않습니다.
+- 예상 못 한 오류와 서버가 꺼지는 오류만 Sentry로 갑니다(`src/common/sentry.ts`). 코드에서 일부러 던진 오류(`AppError`, 4xx, 503)는 가지 않습니다. 응답 헤더의 `X-Request-Id`를 `requestId` 태그로 검색하면 찾을 수 있습니다.
+- 환경 변수가 틀려 서버가 켜지지 못한 오류는 Sentry를 켜기 전에 나므로 Sentry로 가지 않습니다. 배포 로그에서 확인합니다.
+- 통화 후 처리처럼 요청 밖에서 도는 작업은 오류를 `catch`로 처리하면 Sentry로 가지 않습니다. 그 자리에서 `captureException(error, { tags: { callId } })`를 직접 부릅니다.
+- Sentry에는 오류 이름과 클래스 이름, DB 오류 코드, 외부 API의 응답 상태(숫자), 코드 위치, `requestId`·`callId` 같은 식별자 태그만 보냅니다. 항목을 더하려면 개인정보가 없는지 먼저 확인합니다.
 - 토큰을 검증할 때는 알고리즘, 발급자, 대상을 모두 확인합니다.
 - 로그인처럼 반복 시도를 막아야 하는 API에는 속도 제한을 둡니다.
 - 로그인 없이 쓸 수 있는 API를 만들면 이유를 PR에 적습니다.
