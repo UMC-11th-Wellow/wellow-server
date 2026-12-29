@@ -68,7 +68,16 @@ function completeDocs(document: OpenAPIObject): OpenAPIObject {
       if (operation) completeOperation(operation);
     }
   }
-  return document;
+  return withoutNoise(document);
+}
+
+/** zod가 저절로 넣어 설명을 가리는 값을 지웁니다: 날짜와 UUID의 긴 정규식, 범위를 정하지 않은 정수의 최솟값과 최댓값 */
+function withoutNoise(document: OpenAPIObject): OpenAPIObject {
+  const json = JSON.stringify(document, function (this: { format?: string }, key, value: unknown) {
+    if (key === 'pattern' && this.format) return undefined;
+    return typeof value === 'number' && Math.abs(value) === Number.MAX_SAFE_INTEGER ? undefined : value;
+  });
+  return JSON.parse(json) as OpenAPIObject;
 }
 
 function completeOperation(operation: Operation): void {

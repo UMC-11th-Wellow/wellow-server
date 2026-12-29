@@ -119,6 +119,12 @@ describe('API 문서', () => {
     expect(missing).toEqual([]);
   });
 
+  it('zod가 저절로 넣는 긴 정규식과 정수 범위는 나오지 않는다', () => {
+    const json = JSON.stringify(document);
+    expect(json).toContain('"format":"date-time"');
+    expect(json).not.toMatch(/"format":"[^"]+","pattern"|9007199254740991/);
+  });
+
   it('오류마다 언제 나는지와 실제 응답 본문이 나온다', () => {
     const limited = responseOf('get /v1/app/status', 429);
     expect(limited?.description).toBe('- `RATE_LIMITED`: 같은 IP에서 1분에 60번을 넘음');
