@@ -43,9 +43,14 @@ export class AuthController {
   @HttpCode(200)
   @ApiOperation({
     summary: '토큰 재발급',
-    description: '두 토큰을 모두 새로 줍니다. 이전 리프레시 토큰은 바로 못 씁니다.',
+    description:
+      '두 토큰을 모두 새로 줍니다. 이전 리프레시 토큰은 바로 못 쓰고, 바꾼 지 1분이 지나 다시 보내면 지금 로그인까지 끊깁니다.',
   })
-  @ApiOkResponse({ standardSchema: successOf(TokenPairSchema) })
+  @ApiOkResponse({ description: '새 토큰', standardSchema: successOf(TokenPairSchema) })
+  @ApiErrors({
+    AUTH_INVALID_REFRESH_TOKEN: '틀리거나 만료된 토큰, 이미 바꾼 토큰, 로그아웃한 토큰. 앱은 로그인 화면으로 갑니다.',
+    AUTH_LOGGED_IN_ELSEWHERE: '다른 기기에서 로그인함. 앱은 로그인 화면으로 갑니다.',
+  })
   refresh(@Body({ schema: RefreshSchema }) body: Refresh): Promise<TokenPair> {
     return this.sessions.refresh(body.refreshToken, new Date());
   }

@@ -138,7 +138,12 @@ describe('API 문서', () => {
   });
 
   it('IP마다 정한 횟수까지만 받는다', () => {
-    const limits = { 'post /v1/auth/social': 10, 'get /v1/app/status': 60, 'get /v1/legal/documents': 60 };
+    const limits = {
+      'post /v1/auth/social': 10,
+      'post /v1/auth/refresh': 60,
+      'get /v1/app/status': 60,
+      'get /v1/legal/documents': 60,
+    };
     for (const [name, limit] of Object.entries(limits)) {
       expect(responseOf(name, 429)?.description, name).toContain(`같은 IP에서 1분에 ${limit}번`);
     }
@@ -160,6 +165,7 @@ describe('API 문서', () => {
       'get /v1/app/status',
       'get /v1/health',
       'get /v1/legal/documents',
+      'post /v1/auth/refresh',
       'post /v1/auth/social',
     ]);
   });
