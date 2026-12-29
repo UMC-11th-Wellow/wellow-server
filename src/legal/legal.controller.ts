@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/auth.guard.js';
 import { LimitPerIp } from '../common/rate-limit.js';
 import { successOf } from '../common/response.js';
 import { LegalDocumentsSchema } from './legal.schema.js';
@@ -12,6 +13,7 @@ export class LegalController {
   constructor(private readonly legal: LegalService) {}
 
   @Get()
+  @Public()
   @LimitPerIp(60)
   @ApiOperation({
     summary: '지금 쓰는 약관·동의 문서 조회 (F1-03, F7-10a, F7-10b)',

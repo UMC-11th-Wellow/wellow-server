@@ -150,7 +150,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 ## 8. 시간
 
 - DB에는 `timestamptz`(UTC)로 저장하고 API에는 ISO 8601(`2026-12-23T03:04:05.000Z`)로 내보냅니다.
-- 웰로우의 하루는 사용자 시간대 **새벽 4시**에 바뀝니다. 새벽 2시의 체크인은 전날 기록입니다. 날짜 계산 함수는 한 곳에만 만들고 모두 그것을 씁니다.
+- 웰로우의 하루는 사용자 시간대 **새벽 4시**에 바뀝니다. 새벽 2시의 체크인은 전날 기록입니다. 날짜는 `src/common/service-date.ts`로만 계산합니다.
 - 시간에 따라 달라지는 함수는 현재 시각을 인자로 받습니다. 테스트에서 시간을 고정하기 위해서입니다.
 
 ## 9. 환경 변수와 외부 서비스
@@ -170,6 +170,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 - 토큰을 검증할 때는 알고리즘, 발급자, 대상을 모두 확인합니다.
 - 로그인처럼 반복 시도를 막아야 하는 API에는 속도 제한을 둡니다: `@LimitPerIp(10)`(1분에 IP마다 10번).
 - 점검 중에는 모든 API가 503으로 막힙니다. 점검 중에도 답해야 하면 `@AllowDuringMaintenance()`를 붙입니다.
+- 모든 API는 로그인이 필요합니다(`src/auth/auth.guard.ts`). 로그인한 사용자는 `@CurrentUser() user: LoginUser`로 받습니다. 로그인 없이 쓰는 API에만 `@Public()`을 붙입니다.
 - 로그인 없이 쓸 수 있는 API를 만들면 이유를 PR에 적습니다.
 
 ## 11. 테스트

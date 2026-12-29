@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/auth.guard.js';
 import { AllowDuringMaintenance } from '../common/maintenance.js';
 import { LimitPerIp } from '../common/rate-limit.js';
 import { successOf } from '../common/response.js';
@@ -13,6 +14,7 @@ export class AppStatusController {
   constructor(private readonly appStatus: AppStatusService) {}
 
   @Get()
+  @Public()
   @AllowDuringMaintenance()
   @LimitPerIp(60)
   @ApiOperation({

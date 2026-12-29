@@ -14,6 +14,7 @@ export default defineConfig({
       DB_PASSWORD: 'change-me',
       REDIS_HOST: 'localhost',
       REDIS_PASSWORD: 'change-me',
+      JWT_SECRET: 'test-secret-test-secret-test-secret',
     },
   },
 });

@@ -1,0 +1,191 @@
+import { Controller, Get, Logger } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { eq } from 'drizzle-orm';
+import request from 'supertest';
+import { CurrentUser } from '../src/auth/auth.guard.js';
+import type { LoginUser } from '../src/auth/auth.guard.js';
+import { toCallName } from '../src/auth/auth.service.js';
+import type { Db } from '../src/db/db.module.js';
+import * as schema from '../src/db/schema/index.js';
+import { relationshipStageOf } from '../src/me/profile.service.js';
+import type { Redis } from '../src/redis/redis.module.js';
+import { createTestApp } from './app.js';
+import { createTestDb } from './db.js';
+import { createTestRedis } from './redis.js';
+
+@Controller('whoami')
+class WhoAmIController {
+  @Get()
+  get(@CurrentUser() user: LoginUser) {
+    return user;
+  }
+}
+
+describe('소셜 로그인', () => {
+  let app: NestExpressApplication;
+  let db: Db;
+  let redis: Redis;
+  let ip = 0;
+  const logs = [
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined),
+  ];
+
+  beforeAll(async () => {
+    db = await createTestDb();
+    redis = createTestRedis();
+    app = await createTestApp({ db, redis, controllers: [WhoAmIController] });
+  });
+  afterAll(() => app.close());
+  afterEach(() => vi.useRealTimers());
+
+  // 속도 제한에 걸리지 않게 요청마다 다른 IP에서 온 것으로 합니다.
+  const post = (body: object) =>
+    request(app.getHttpServer()).post('/v1/auth/social').set('X-Forwarded-For', `203.0.113.${++ip}`).send(body);
+  const login = async (accessToken: string, body: object = {}) =>
+    (await post({ provider: 'kakao', accessToken, ...body }).expect(200)).body.result;
+  const whoAmI = (token?: string) => {
+    const call = request(app.getHttpServer()).get('/v1/whoami');
+    return token === undefined ? call : call.set('Authorization', `Bearer ${token}`);
+  };
+
+  it('처음이면 가입하고, 다시 로그인하면 같은 사용자다', async () => {
+    const first = await login('signup');
+    expect(first).toMatchObject({
+      isNewUser: true,
+      requiresConsents: true,
+      user: { callName: null, tone: 'friendly', callMinute: 1320, plan: 'free', relationshipStage: 'first_met' },
+    });
+    const again = await login('signup');
+    expect(again).toMatchObject({ isNewUser: false, user: { id: first.user.id } });
+    const settings = await db
+      .select()
+      .from(schema.notificationSettings)
+      .where(eq(schema.notificationSettings.userId, first.user.id));
+    expect(settings).toHaveLength(1);
+  });
+
+  it('제공자가 다르면 ID가 같아도 다른 사용자다', async () => {
+    const kakao = await login('same-id');
+    const { body } = await post({ provider: 'google', idToken: 'same-id' }).expect(200);
+    expect(body.result.user.id).not.toBe(kakao.user.id);
+  });
+
+  it('이름은 필수 동의 전에만 돌려주고 저장하지 않는다', async () => {
+    const { user, suggestedCallName } = await login('name', { suggestedName: '웰로우를사랑하는사람들' });
+    expect(suggestedCallName).toBe('웰로우를사랑하는사람');
+    expect(user.callName).toBeNull();
+
+    const documents = await db.select().from(schema.consentDocuments).where(eq(schema.consentDocuments.required, true));
+    await db.insert(schema.userConsents).values(
+      documents.map(({ consentType, version }) => ({
+        userId: user.id,
+        consentType,
+        documentVersion: version,
+        granted: true,
+      })),
+    );
+    expect(await login('name', { suggestedName: '웰리' })).toMatchObject({
+      requiresConsents: false,
+      suggestedCallName: null,
+    });
+  });
+
+  it('로그인한 토큰으로 내 요청임을 확인한다', async () => {
+    const { accessToken, user } = await login('me');
+    const { body } = await whoAmI(accessToken).expect(200);
+    expect(body.result).toEqual({ id: user.id, plan: 'free', timezone: 'Asia/Seoul' });
+  });
+
+  it('토큰이 없거나 틀리거나, 리프레시 토큰이거나, 1시간이 지났으면 401 UNAUTHORIZED를 준다', async () => {
+    const { accessToken, refreshToken } = await login('bad-token');
+    for (const token of [undefined, 'x', `${accessToken}x`, refreshToken]) {
+      expect((await whoAmI(token).expect(401)).body.code).toBe('UNAUTHORIZED');
+    }
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 61 * 60 * 1000 });
+    expect((await whoAmI(accessToken).expect(401)).body.code).toBe('UNAUTHORIZED');
+  });
+
+  it('다른 기기에서 로그인하면 이전 기기는 바로 로그아웃되고 푸시도 꺼진다', async () => {
+    const old = await login('device', { deviceId: 'old' });
+    const add = (deviceId: string) =>
+      db.insert(schema.deviceTokens).values({ userId: old.user.id, deviceId, tokenType: 'apns', token: deviceId });
+    await add('old');
+    await add('new');
+    const current = await login('device', { deviceId: 'new' });
+
+    expect((await whoAmI(old.accessToken).expect(401)).body.code).toBe('AUTH_LOGGED_IN_ELSEWHERE');
+    await whoAmI(current.accessToken).expect(200);
+    const tokens = await db.select().from(schema.deviceTokens).where(eq(schema.deviceTokens.userId, old.user.id));
+    expect(Object.fromEntries(tokens.map((token) => [token.deviceId, token.isActive]))).toEqual({
+      old: false,
+      new: true,
+    });
+  });
+
+  it('탈퇴 처리 중이면 로그인도 요청도 403을 준다', async () => {
+    const { accessToken, user } = await login('deleting');
+    await db
+      .update(schema.users)
+      .set({ status: 'deleting', deletionRequestedAt: new Date() })
+      .where(eq(schema.users.id, user.id));
+    expect((await whoAmI(accessToken).expect(403)).body.code).toBe('ACCOUNT_DELETING');
+    expect((await post({ provider: 'kakao', accessToken: 'deleting' }).expect(403)).body.code).toBe('ACCOUNT_DELETING');
+  });
+
+  it('Redis에는 토큰 원문을 두지 않고, 로그에도 토큰을 남기지 않는다', async () => {
+    const { user, accessToken, refreshToken } = await login('secret-token');
+    const saved = String(await redis.get(`refreshToken:${user.id}`));
+    expect(saved).toMatch(/^[0-9a-f-]{36}:[0-9a-f]{64}$/);
+    await whoAmI(`${accessToken}x`).expect(401);
+    const logged = JSON.stringify(logs.map((log) => log.mock.calls));
+    for (const token of [accessToken, refreshToken, 'secret-token']) expect(logged).not.toContain(token);
+  });
+
+  it('Redis가 답하지 않으면 통과시키지 않고 503을 준다', async () => {
+    const { accessToken } = await login('redis-down');
+    const get = vi.spyOn(redis, 'get').mockRejectedValue(new Error('down'));
+    await whoAmI(accessToken).expect(503);
+    get.mockRestore();
+  });
+
+  it('제공자마다 필요한 값이 없으면 400을 준다', async () => {
+    for (const body of [{}, { provider: 'naver', idToken: 'x' }, { provider: 'kakao', idToken: 'x' }]) {
+      await post(body).expect(400);
+    }
+  });
+
+  it('같은 IP에서 1분에 10번을 넘으면 429를 준다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T00:00:00Z') });
+    const attempt = () => request(app.getHttpServer()).post('/v1/auth/social').send({});
+    for (let i = 0; i < 10; i++) await attempt();
+    await attempt().expect(429);
+  });
+
+  it('API 문서에 로그인 요청과 응답이 나온다', async () => {
+    const { body } = await request(app.getHttpServer()).get('/docs-json').expect(200);
+    const text = JSON.stringify(body.paths['/v1/auth/social'].post);
+    for (const field of ['nonce', 'accessToken', 'requiresConsents', 'relationshipStage'])
+      expect(text).toContain(field);
+  });
+});
+
+it('부르는 이름은 글자가 깨지지 않게 10자로 줄인다', () => {
+  expect(toCallName(undefined)).toBeNull();
+  expect(toCallName('  ')).toBeNull();
+  expect(toCallName(' 웰리 ')).toBe('웰리');
+  expect(toCallName('가나다라마바사👨‍👩‍👧')).toBe('가나다라마바사');
+});
+
+it('함께한 날로 웰리와의 사이를 정한다', () => {
+  const stages = [0, 6, 7, 21, 50, 99, 100].map(relationshipStageOf);
+  expect(stages).toEqual([
+    'first_met',
+    'first_met',
+    'getting_to_know',
+    'getting_close',
+    'close',
+    'close',
+    'best_friend',
+  ]);
+});

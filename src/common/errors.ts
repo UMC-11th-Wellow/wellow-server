@@ -20,8 +20,10 @@ export class AppError extends HttpException {
   constructor(
     readonly code: ErrorCode,
     readonly result: unknown = null,
+    /** 로그에 원인의 종류를 남기고 싶을 때 `{ cause }`를 넘깁니다. 응답에는 나가지 않습니다. */
+    options?: { cause: unknown },
   ) {
-    super(ERRORS[code].message, ERRORS[code].status);
+    super(ERRORS[code].message, ERRORS[code].status, options);
   }
 }
 

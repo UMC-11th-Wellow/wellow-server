@@ -11,7 +11,11 @@ export const ERRORS = {
     resultExample: [{ path: 'items.0.name', message: 'Too small: expected string to have >=1 characters' }],
   },
   UNAUTHORIZED: { status: 401, message: '로그인이 필요해요.' },
+  AUTH_INVALID_SOCIAL_TOKEN: { status: 401, message: '로그인 정보를 확인하지 못했어요. 다시 시도해 주세요.' },
+  /** 앱은 토큰을 재발급하지 않고 로그인 화면으로 보냅니다. */
+  AUTH_LOGGED_IN_ELSEWHERE: { status: 401, message: '다른 기기에서 로그인해서 로그아웃됐어요.' },
   FORBIDDEN: { status: 403, message: '권한이 없어요.' },
+  ACCOUNT_DELETING: { status: 403, message: '탈퇴를 처리하고 있는 계정이에요.' },
   NOT_FOUND: { status: 404, message: '찾을 수 없어요.' },
   CONFLICT: { status: 409, message: '지금 상태에서는 할 수 없어요.' },
   PAYLOAD_TOO_LARGE: { status: 413, message: '보낸 내용이 너무 커요.' },
