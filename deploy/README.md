@@ -26,7 +26,7 @@
 Docker가 있는 서버의 빈 폴더에 `compose.yml`, `deploy.sh`, `runner-guard.sh`, `.env.example`을 복사한 뒤 그 폴더에서 실행합니다.
 
 ```sh
-cp .env.example .env && chmod 600 .env      # DB_PASSWORD와 EDGE_PROXY를 채웁니다
+cp .env.example .env && chmod 600 .env      # DB_PASSWORD, REDIS_PASSWORD, EDGE_PROXY를 채웁니다
 mkdir -p .docker && chmod 700 .docker
 docker --config "$PWD/.docker" login ghcr.io -u <GitHub 아이디>   # read:packages만 있는 토큰
 docker compose up -d deployer
@@ -39,7 +39,7 @@ docker compose up -d runner
 
 공개 저장소라 외부 PR도 이 실행기를 지정할 수 있습니다. 그래서 `runner`에는 Docker 권한과 비밀값을 주지 않고, `runner-guard.sh`가 `develop`의 `ci`가 아닌 작업을 거부합니다. `runner`에 `docker.sock`이나 `.env`를 연결하지 않습니다.
 
-HTTPS는 서버에서 따로 도는 Caddy가 받습니다. `deployer`가 Caddy를 전용 네트워크(`wellow-server-dev_edge`)에 연결하므로 Caddy에는 아래 설정만 더합니다. DB는 이 네트워크에 없습니다.
+HTTPS는 서버에서 따로 도는 Caddy가 받습니다. `deployer`가 Caddy를 전용 네트워크(`wellow-server-dev_edge`)에 연결하므로 Caddy에는 아래 설정만 더합니다. DB와 Redis는 이 네트워크에 없습니다.
 
 ```caddy
 https://dev.wellow.kro.kr {
@@ -59,5 +59,6 @@ https://dev.wellow.kro.kr {
 | 자동 배포 멈추기·다시 켜기 | `docker compose stop deployer` · `docker compose start deployer` |
 | 놓친 신호 다시 확인 | `docker compose restart deployer` (또는 GitHub Actions에서 `deploy` 작업 다시 실행) |
 | 실패한 이미지 다시 시도 | `rm .last-image && docker compose restart deployer` |
+| DB 비밀번호 바꾸기 | `docker compose exec db psql -U wellow -c '\password'`로 DB에서 먼저 바꾸고, `.env`의 `DB_PASSWORD`도 같은 값으로 고친 뒤 아래 명령으로 적용합니다. `.env`만 바꾸면 API가 DB에 접속하지 못합니다. 그때는 `.env`를 이전 값으로 되돌려 다시 적용합니다. |
 | `.env`를 바꾼 뒤 적용 | `docker compose exec deployer flock .lock docker compose up -d --wait api` (배포 중이면 끝난 뒤 적용) |
 | `EDGE_PROXY`를 바꾼 뒤 적용 | `docker compose up -d deployer` |
