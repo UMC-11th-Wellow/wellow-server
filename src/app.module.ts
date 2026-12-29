@@ -9,16 +9,19 @@ import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 import { HealthService } from './health/health.service.js';
 import { LegalModule } from './legal/legal.module.js';
+import { ConsentGuard } from './me/consent.guard.js';
+import { MeModule } from './me/me.module.js';
 import { RedisModule } from './redis/redis.module.js';
 
 @Module({
-  imports: [ConfigModule, DbModule, RedisModule, AppStatusModule, AuthModule, LegalModule],
+  imports: [ConfigModule, DbModule, RedisModule, AppStatusModule, AuthModule, LegalModule, MeModule],
   controllers: [HealthController],
   providers: [
     HealthService,
     // 적은 순서대로 확인합니다.
     { provide: APP_GUARD, useClass: MaintenanceGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: ConsentGuard },
   ],
 })
 export class AppModule {}

@@ -1,11 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import type { LoginUser } from '../auth/auth.guard.js';
+import { AppError } from '../common/errors.js';
 import { DB } from '../db/db.module.js';
 import type { Db } from '../db/db.module.js';
 import { consentDocuments, REQUIRED_CONSENT_TYPES, userConsents } from '../db/schema/consents.js';
+import { callTranscripts } from '../db/schema/calls.js';
 import type { ConsentType } from '../db/schema/consents.js';
-import { LegalService } from '../legal/legal.service.js';
-import type { Consent } from './consents.schema.js';
+import { memories } from '../db/schema/memories.js';
+import { notificationSettings } from '../db/schema/notifications.js';
+import { dailySubmissions } from '../db/schema/routines.js';
+import { users } from '../db/schema/users.js';
+import { isInEffect, LegalService } from '../legal/legal.service.js';
+import type { Consent, SaveConsents } from './consents.schema.js';
+
+type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 @Injectable()
 export class ConsentsService {
@@ -34,6 +43,42 @@ export class ConsentsService {
     });
   }
 
+  /** 고른 항목을 한 줄씩 기록합니다. 하나라도 받을 수 없으면 전부 저장하지 않습니다. */
+  async save(user: LoginUser, items: SaveConsents['items'], userAgent: string | undefined, now: Date): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      // 처리 시각의 순서가 곧 동의의 순서이므로, 같은 사용자의 저장은 한 줄로 세웁니다.
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
+      const current = await this.legal.currentDocuments(now, tx);
+      const records = await this.latestRecords(user.id, tx);
+
+      for (const item of items) {
+        const { consentType } = item;
+        const currentVersion = current.find((document) => document.consentType === consentType)?.version;
+        if (item.granted) {
+          if (consentType === 'calendar_read' && user.plan === 'free') throw new AppError('PLAN_PLUS_REQUIRED');
+          await assertInEffect(tx, consentType, item.documentVersion, currentVersion, now);
+        } else {
+          if (REQUIRED_CONSENT_TYPES.some((type) => type === consentType)) {
+            throw new AppError('REQUIRED_CONSENT_NOT_REVOCABLE', { consentType });
+          }
+          await forgetRevoked(tx, user.id, consentType);
+        }
+        const agreed = records.find((record) => record.consentType === consentType)?.documentVersion;
+        const documentVersion = item.granted ? item.documentVersion : (agreed ?? currentVersion);
+        if (!documentVersion) throw new Error(`${consentType}의 문서가 없습니다.`);
+        await tx.insert(userConsents).values({
+          userId: user.id,
+          consentType,
+          documentVersion,
+          granted: item.granted,
+          // now()는 트랜잭션을 시작한 시각이라, 위에서 기다린 요청의 순서가 뒤집힐 수 있습니다.
+          actedAt: sql`clock_timestamp()`,
+          userAgent: userAgent?.slice(0, 255),
+        });
+      }
+    });
+  }
+
   /** 지금 유효한 동의 */
   async validTypes(userId: string, now: Date): Promise<Set<ConsentType>> {
     const records = await this.latestRecords(userId);
@@ -41,9 +86,9 @@ export class ConsentsService {
   }
 
   /** 동의 기록은 추가만 하므로 항목마다 가장 최근 줄이 지금 상태입니다. */
-  private latestRecords(userId: string) {
+  private latestRecords(userId: string, db: Db | Transaction = this.db) {
     const { consentType, documentVersion, granted, actedAt } = userConsents;
-    return this.db
+    return db
       .selectDistinctOn([consentType], {
         consentType,
         documentVersion,
@@ -58,6 +103,37 @@ export class ConsentsService {
       )
       .where(eq(userConsents.userId, userId))
       .orderBy(consentType, desc(actedAt));
+  }
+}
+
+/** 화면에 보여 준 문서가 지금도 쓸 수 있는 버전인지 봅니다. 끝나지 않은 이전 버전도 받습니다. */
+async function assertInEffect(
+  tx: Transaction,
+  consentType: ConsentType,
+  version: string,
+  currentVersion: string | undefined,
+  now: Date,
+): Promise<void> {
+  const [document] = await tx
+    .select({ version: consentDocuments.version })
+    .from(consentDocuments)
+    .where(and(eq(consentDocuments.consentType, consentType), eq(consentDocuments.version, version), isInEffect(now)));
+  if (!document) throw new AppError('CONSENT_VERSION_NOT_SUPPORTED', { consentType, currentVersion });
+}
+
+/** 철회하면 그 동의로 모은 것을 바로 지웁니다. 음성 처리는 통화만 막고 기록은 그대로 둡니다. */
+async function forgetRevoked(tx: Transaction, userId: string, consentType: ConsentType): Promise<void> {
+  switch (consentType) {
+    case 'memory_storage':
+      await tx.delete(memories).where(eq(memories.userId, userId));
+      await tx.delete(callTranscripts).where(eq(callTranscripts.userId, userId));
+      return;
+    case 'calendar_read':
+      await tx.update(dailySubmissions).set({ calendarBusyTomorrow: null }).where(eq(dailySubmissions.userId, userId));
+      return;
+    case 'marketing_push':
+      await tx.update(notificationSettings).set({ newsEnabled: false }).where(eq(notificationSettings.userId, userId));
+      return;
   }
 }
 

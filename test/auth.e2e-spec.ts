@@ -7,6 +7,7 @@ import type { LoginUser } from '../src/auth/auth.guard.js';
 import { toCallName } from '../src/auth/auth.service.js';
 import type { Db } from '../src/db/db.module.js';
 import * as schema from '../src/db/schema/index.js';
+import { AllowWithoutConsent } from '../src/me/consent.guard.js';
 import { relationshipStageOf } from '../src/me/profile.service.js';
 import type { Redis } from '../src/redis/redis.module.js';
 import { createTestApp } from './app.js';
@@ -16,6 +17,7 @@ import { createTestRedis } from './redis.js';
 @Controller('whoami')
 class WhoAmIController {
   @Get()
+  @AllowWithoutConsent()
   get(@CurrentUser() user: LoginUser) {
     return user;
   }

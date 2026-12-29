@@ -37,5 +37,25 @@ export const ConsentsSchema = z.object({
   items: z.array(ConsentSchema).meta({ description: '동의 항목 7개', example: EXAMPLE }),
 });
 
+export const SaveConsentsSchema = z.object({
+  items: z
+    .array(
+      z.discriminatedUnion('granted', [
+        z.object({
+          consentType: z.enum(CONSENT_TYPES),
+          granted: z.literal(true),
+          documentVersion: z.string().min(1).max(32).describe('화면에 보여 준 문서의 버전'),
+        }),
+        z.object({ consentType: z.enum(CONSENT_TYPES), granted: z.literal(false) }),
+      ]),
+    )
+    .min(1)
+    .max(CONSENT_TYPES.length)
+    .refine((items) => new Set(items.map((item) => item.consentType)).size === items.length, {
+      message: '같은 항목을 두 번 보낼 수 없어요.',
+    }),
+});
+
+export type SaveConsents = z.infer<typeof SaveConsentsSchema>;
 export type Consent = z.infer<typeof ConsentSchema>;
 export type Consents = z.infer<typeof ConsentsSchema>;

@@ -10,12 +10,18 @@ export const ERRORS = {
     message: '입력한 값을 확인해 주세요.',
     resultExample: [{ path: 'items.0.name', message: 'Too small: expected string to have >=1 characters' }],
   },
+  /** 없거나 끝난 문서 버전. result에 지금 버전이 들어갑니다. */
+  CONSENT_VERSION_NOT_SUPPORTED: { status: 400, message: '약관이 바뀌었어요. 다시 확인해 주세요.' },
+  REQUIRED_CONSENT_NOT_REVOCABLE: { status: 400, message: '필수 동의는 철회할 수 없어요. 탈퇴하면 철회돼요.' },
   UNAUTHORIZED: { status: 401, message: '로그인이 필요해요.' },
   AUTH_INVALID_SOCIAL_TOKEN: { status: 401, message: '로그인 정보를 확인하지 못했어요. 다시 시도해 주세요.' },
   AUTH_INVALID_REFRESH_TOKEN: { status: 401, message: '다시 로그인해 주세요.' },
   /** 앱은 토큰을 재발급하지 않고 로그인 화면으로 보냅니다. */
   AUTH_LOGGED_IN_ELSEWHERE: { status: 401, message: '다른 기기에서 로그인해서 로그아웃됐어요.' },
   FORBIDDEN: { status: 403, message: '권한이 없어요.' },
+  /** result에 받아야 할 동의가 들어갑니다. */
+  CONSENT_REQUIRED: { status: 403, message: '필수 동의가 필요해요.' },
+  PLAN_PLUS_REQUIRED: { status: 403, message: '플러스에서 쓸 수 있어요.' },
   ACCOUNT_DELETING: { status: 403, message: '탈퇴를 처리하고 있는 계정이에요.' },
   NOT_FOUND: { status: 404, message: '찾을 수 없어요.' },
   CONFLICT: { status: 409, message: '지금 상태에서는 할 수 없어요.' },

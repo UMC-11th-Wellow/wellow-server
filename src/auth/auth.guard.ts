@@ -20,7 +20,7 @@ const REQUESTS_PER_MINUTE = 300;
 export const Public = () => applyDecorators(SetMetadata(PUBLIC, true), ApiPublic());
 
 export type LoginUser = Pick<typeof users.$inferSelect, 'id' | 'plan' | 'timezone'>;
-type AuthenticatedRequest = Request & { user?: LoginUser };
+export type AuthenticatedRequest = Request & { user?: LoginUser };
 
 /** 로그인한 사용자: `list(@CurrentUser() user: LoginUser)` */
 export const CurrentUser = createParamDecorator((_: unknown, context: ExecutionContext): LoginUser => {
