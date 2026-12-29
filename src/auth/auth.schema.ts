@@ -9,7 +9,7 @@ const common = {
 
 export const SocialLoginSchema = z.discriminatedUnion('provider', [
   z.object({
-    provider: z.literal('apple').describe('소셜 로그인 제공자'),
+    provider: z.literal('apple').describe('언제나 `apple`'),
     idToken: token.describe('Apple SDK가 준 ID 토큰'),
     nonce: z.string().min(1).max(256).optional().describe('해시하기 전의 원본. 없거나 다르면 401'),
     // TODO: Apple Developer 키를 받으면 리프레시 토큰으로 바꿔 저장합니다. 탈퇴할 때 Apple 연결을 끊는 데 씁니다.
@@ -17,7 +17,7 @@ export const SocialLoginSchema = z.discriminatedUnion('provider', [
     ...common,
   }),
   z.object({
-    provider: z.literal('google').describe('소셜 로그인 제공자'),
+    provider: z.literal('google').describe('언제나 `google`'),
     idToken: token.describe('Google SDK가 준 ID 토큰'),
     nonce: z
       .string()
@@ -28,7 +28,7 @@ export const SocialLoginSchema = z.discriminatedUnion('provider', [
     ...common,
   }),
   z.object({
-    provider: z.literal('kakao').describe('소셜 로그인 제공자'),
+    provider: z.literal('kakao').describe('언제나 `kakao`'),
     accessToken: token.describe('카카오 SDK가 준 액세스 토큰'),
     ...common,
   }),
