@@ -22,7 +22,7 @@ const DESCRIPTION = `
 
 - 제목 끝의 번호(\`F9-S\`)는 그 API를 쓰는 Figma V2 화면입니다.
 - API를 펼치고 **Execute**를 누르면 이 서버로 실제 요청을 보냅니다.
-- 자물쇠가 있는 API는 로그인이 필요합니다. 아래 순서로 로그인하면 자물쇠가 저절로 잠기고 새로고침해도 남습니다.
+- 자물쇠가 있는 API는 로그인이 필요합니다. 아래 순서로 로그인하면 자물쇠가 저절로 잠기고 새로고침해도 남습니다. 토큰 재발급도 예시 그대로 보내면 됩니다.
 - 응답 헤더의 \`X-Request-Id\`로 서버 로그를 찾을 수 있습니다. 문의할 때 함께 알려 주세요.
 
 **앱 없이 로그인하기**
@@ -77,7 +77,8 @@ export function setupApiDocs(app: NestExpressApplication): void {
     customSiteTitle: 'Wellow API',
     swaggerOptions: {
       persistAuthorization: true,
-      responseInterceptor: authorizeAfterLogin,
+      requestInterceptor: fillRefreshToken,
+      responseInterceptor: keepTokens,
       tryItOutEnabled: true,
       displayRequestDuration: true,
       defaultModelsExpandDepth: -1,
@@ -89,18 +90,33 @@ export function setupApiDocs(app: NestExpressApplication): void {
   });
 }
 
-/** 로그인하거나 재발급받으면 새 액세스 토큰을 바로 씁니다. 브라우저로 이 함수의 코드만 보내므로 밖의 값을 쓸 수 없습니다. */
-function authorizeAfterLogin(response: { ok: boolean; url: string; text?: string }) {
+/**
+ * 로그인하거나 재발급받으면 새 액세스 토큰을 바로 쓰고, 리프레시 토큰은 재발급할 때 쓰게 브라우저에 둡니다.
+ * 이 함수와 아래 함수는 코드만 브라우저로 보내므로 밖의 값을 쓸 수 없습니다.
+ */
+function keepTokens(response: { ok: boolean; url: string; text?: string }) {
   if (response.ok && /\/v1\/auth\/(social|refresh)$/.test(response.url) && response.text) {
-    const { ui } = globalThis as unknown as {
+    const { ui, localStorage } = globalThis as unknown as {
       ui: { authActions: { authorizeWithPersistOption: (value: object) => void } };
+      localStorage: { setItem: (key: string, value: string) => void };
     };
-    const value = (JSON.parse(response.text) as { result: { accessToken: string } }).result.accessToken;
+    const { result } = JSON.parse(response.text) as { result: { accessToken: string; refreshToken: string } };
     ui.authActions.authorizeWithPersistOption({
-      bearer: { name: 'bearer', schema: { type: 'http', scheme: 'bearer' }, value },
+      bearer: { name: 'bearer', schema: { type: 'http', scheme: 'bearer' }, value: result.accessToken },
     });
+    localStorage.setItem('refreshToken', result.refreshToken);
   }
   return response;
+}
+
+/** 재발급 예시를 그대로 보내면 마지막으로 받은 리프레시 토큰을 넣습니다. 직접 넣은 토큰(JWT에는 점이 있음)은 바꾸지 않습니다. */
+function fillRefreshToken(request: { url: string; body?: unknown }) {
+  const { localStorage } = globalThis as unknown as { localStorage: { getItem: (key: string) => string | null } };
+  const refreshToken = localStorage.getItem('refreshToken');
+  if (refreshToken && request.url.endsWith('/v1/auth/refresh') && !String(request.body).includes('.')) {
+    request.body = JSON.stringify({ refreshToken });
+  }
+  return request;
 }
 
 /** 가드와 필터가 만드는 오류는 컨트롤러에 적지 않아도 되도록 문서를 만든 뒤에 채웁니다. */
