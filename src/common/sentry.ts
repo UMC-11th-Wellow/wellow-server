@@ -18,7 +18,7 @@ export function startSentry(options: Pick<NodeOptions, 'dsn' | 'environment' | '
 
 /**
  * 보내도 되는 것만 골라 새로 만듭니다. Sentry가 모으는 항목이 늘어도 개인정보가 섞이지 않습니다.
- * 오류 메시지에는 SQL 값이나 토큰이 섞일 수 있어 이름과 DB 오류 코드로 바꾸고, 코드 위치도 메시지를 뺀 뒤 다시 읽습니다.
+ * 오류 메시지에는 SQL 값이나 토큰이 섞일 수 있어 이름, DB 오류 코드, 응답 상태로 바꾸고, 코드 위치도 메시지를 뺀 뒤 다시 읽습니다.
  */
 function onlyAllowed(event: ErrorEvent, exception: unknown): ErrorEvent {
   const { type, event_id, timestamp, platform, level, environment, tags } = event;

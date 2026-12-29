@@ -89,13 +89,32 @@ export function codeLocations(exception: unknown): string[] {
     .filter((line) => /^\s+at /.test(line));
 }
 
-/** 오류의 이름과 DB 오류 코드. 예: `Error 23505` */
+/**
+ * 오류의 이름, 클래스 이름, DB 오류 코드, 외부 API의 응답 상태.
+ * 예: `Error(DrizzleQueryError) 23505`, `ApiError status=429`
+ */
 export function errorSummary(exception: unknown): string {
   if (!(exception instanceof Error)) return typeof exception;
   // DB 오류는 여러 겹으로 감싸여 오므로 가장 안쪽 원인의 코드를 찾습니다.
   let cause: Error = exception;
+  let status = statusOf(cause);
   // 원인이 서로를 가리켜도 끝나도록 깊이를 제한합니다.
-  for (let depth = 0; depth < 10 && cause.cause instanceof Error; depth++) cause = cause.cause;
+  for (let depth = 0; depth < 10 && cause.cause instanceof Error; depth++) {
+    cause = cause.cause;
+    status = statusOf(cause) ?? status;
+  }
   const { code } = cause as { code?: unknown };
-  return `${exception.name} ${typeof code === 'string' ? code : ''}`.trim();
+  // AI SDK에는 이름이 모두 `Error`인 오류가 있어, 이름과 다르면 클래스 이름도 남깁니다.
+  const className: unknown = exception.constructor?.name;
+  const name =
+    typeof className === 'string' && className && className !== exception.name
+      ? `${exception.name}(${className})`
+      : exception.name;
+  return [name, typeof code === 'string' && code, status !== undefined && `status=${status}`].filter(Boolean).join(' ');
+}
+
+/** 문자열에는 다른 내용이 섞일 수 있어 숫자만 받습니다. */
+function statusOf(error: Error): number | undefined {
+  const { status } = error as { status?: unknown };
+  return typeof status === 'number' ? status : undefined;
 }

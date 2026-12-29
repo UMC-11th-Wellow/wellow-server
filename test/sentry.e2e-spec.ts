@@ -1,7 +1,7 @@
 import { Controller, Get, Logger, Param, Post, ServiceUnavailableException } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { close, createTransport, flush, getClient } from '@sentry/node';
+import { captureException, close, createTransport, flush, getClient } from '@sentry/node';
 import { DrizzleQueryError } from 'drizzle-orm';
 import request from 'supertest';
 import { setupApp } from '../src/app.setup.js';
@@ -86,9 +86,25 @@ describe('Sentry로 보내는 오류', () => {
     expect(event).toMatchObject({
       environment: 'test',
       tags: { requestId: headers['x-request-id'] },
-      exception: { values: [{ value: 'Error 23505' }] },
+      exception: { values: [{ value: 'Error(DrizzleQueryError) 23505' }] },
     });
     expect(sent[0]).toContain('sentry.e2e-spec');
+  });
+
+  it('요청 밖에서 직접 보낸 오류는 붙인 태그로 찾을 수 있고, 메시지는 담기지 않는다', async () => {
+    class ApiError extends Error {
+      override name = 'ApiError';
+      status = 429;
+    }
+    captureException(new ApiError('secret'), { tags: { callId: 'call-1' } });
+    await flush();
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toContain('secret');
+    expect(JSON.parse(sent[0].split('\n')[2])).toMatchObject({
+      tags: { callId: 'call-1' },
+      exception: { values: [{ value: 'ApiError status=429' }] },
+    });
   });
 
   it.each(['/v1/nope', '/v1/fail/known/app', '/v1/fail/known/503'])(

@@ -1,6 +1,6 @@
 import { ConflictException, HttpException, Logger } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
-import { AppError, ErrorFilter } from './errors.js';
+import { AppError, ErrorFilter, errorSummary } from './errors.js';
 
 function handle(exception: unknown, headersSent = false) {
   const sent = { status: 0, body: {} as Record<string, unknown> };
@@ -18,6 +18,25 @@ function handle(exception: unknown, headersSent = false) {
   new ErrorFilter().catch(exception, { switchToHttp: () => http } as unknown as ArgumentsHost);
   return { ...sent, response };
 }
+
+describe('errorSummary', () => {
+  class TimeoutError extends Error {}
+
+  it('이름이 `Error`뿐인 오류는 클래스 이름도 남긴다', () => {
+    expect(errorSummary(new TimeoutError('secret'))).toBe('Error(TimeoutError)');
+    expect(errorSummary(new TypeError('secret'))).toBe('TypeError');
+  });
+
+  it('응답 상태는 숫자일 때만 남기고, 감싼 오류의 것도 찾는다', () => {
+    const limited = Object.assign(new Error('secret'), { status: 429 });
+    expect(errorSummary(limited)).toBe('Error status=429');
+    expect(errorSummary(new Error('secret', { cause: limited }))).toBe('Error status=429');
+    expect(errorSummary(Object.assign(new Error('secret', { cause: new Error() }), { status: 500 }))).toBe(
+      'Error status=500',
+    );
+    expect(errorSummary(Object.assign(new Error(), { status: 'secret' }))).toBe('Error');
+  });
+});
 
 describe('ErrorFilter', () => {
   const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
