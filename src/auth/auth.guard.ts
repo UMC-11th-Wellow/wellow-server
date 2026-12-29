@@ -1,8 +1,9 @@
-import { createParamDecorator, Inject, Injectable, SetMetadata } from '@nestjs/common';
+import { applyDecorators, createParamDecorator, Inject, Injectable, SetMetadata } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { eq } from 'drizzle-orm';
 import type { Request, Response } from 'express';
+import { ApiPublic } from '../common/api-docs.js';
 import { AppError } from '../common/errors.js';
 import { secondsUntilAllowed } from '../common/rate-limit.js';
 import { DB } from '../db/db.module.js';
@@ -16,7 +17,7 @@ const PUBLIC = Symbol('PUBLIC');
 const REQUESTS_PER_MINUTE = 300;
 
 /** 로그인하지 않아도 쓰는 API에 붙입니다. 붙이지 않으면 모두 로그인이 필요합니다. */
-export const Public = () => SetMetadata(PUBLIC, true);
+export const Public = () => applyDecorators(SetMetadata(PUBLIC, true), ApiPublic());
 
 export type LoginUser = Pick<typeof users.$inferSelect, 'id' | 'plan' | 'timezone'>;
 type AuthenticatedRequest = Request & { user?: LoginUser };

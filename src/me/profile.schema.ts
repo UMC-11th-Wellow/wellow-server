@@ -12,20 +12,20 @@ export const RELATIONSHIP_STAGES = [
 
 export const UserProfileSchema = z.object({
   id: z.uuid(),
-  callName: z.string().nullable(),
+  callName: z.string().nullable().meta({ example: '웰리' }),
   tone: z.enum(TONES),
-  timezone: z.string(),
-  callMinute: z.number().int().describe('통화 시간. 자정부터 센 분(360~1440)'),
-  weeklyGoalDays: z.number().int(),
+  timezone: z.string().meta({ example: 'Asia/Seoul' }),
+  callMinute: z.number().int().meta({ description: '통화 시간. 자정부터 센 분(360~1440)', example: 1320 }),
+  weeklyGoalDays: z.number().int().meta({ example: 5 }),
   plan: z.enum(PLANS),
   trialEndsServiceDate: z.iso.date().nullable(),
-  totalReflectedDays: z.number().int(),
+  totalReflectedDays: z.number().int().meta({ description: '함께한 날', example: 7 }),
   relationshipStage: z.enum(RELATIONSHIP_STAGES.map(({ stage }) => stage)),
   onboardingCompletedAt: z.iso.datetime().nullable(),
   voiceConsentGranted: z.boolean(),
   memoryConsentGranted: z.boolean(),
   calendarConsentGranted: z.boolean(),
-  souvenirCount: z.number().int(),
+  souvenirCount: z.number().int().meta({ example: 1 }),
   nextBillingAt: z.iso.datetime().nullable().describe('다음 결제일. 해지 예정이거나 구독이 없으면 null'),
 });
 

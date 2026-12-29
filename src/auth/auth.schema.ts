@@ -12,6 +12,8 @@ export const SocialLoginSchema = z.discriminatedUnion('provider', [
     provider: z.literal('apple'),
     idToken: token,
     nonce: z.string().min(1).max(256).optional().describe('해시하기 전의 원본. 없거나 다르면 401'),
+    // TODO: Apple Developer 키를 받으면 리프레시 토큰으로 바꿔 저장합니다. 탈퇴할 때 Apple 연결을 끊는 데 씁니다.
+    authorizationCode: z.string().min(1).max(8192).optional().describe('Apple이 준 코드. 아직 쓰지 않습니다.'),
     ...common,
   }),
   z.object({
@@ -23,15 +25,38 @@ export const SocialLoginSchema = z.discriminatedUnion('provider', [
   z.object({ provider: z.literal('kakao'), accessToken: token, ...common }),
 ]);
 
+/** API 문서에서 골라 보낼 수 있는 제공자별 요청 */
+export const LOGIN_EXAMPLES: Record<SocialLogin['provider'], SocialLogin> = {
+  kakao: { provider: 'kakao', accessToken: '카카오 액세스 토큰', deviceId: 'swagger' },
+  google: { provider: 'google', idToken: 'Google ID 토큰', deviceId: 'swagger' },
+  apple: {
+    provider: 'apple',
+    idToken: 'Apple ID 토큰',
+    nonce: '해시하기 전의 원본',
+    authorizationCode: 'Apple이 준 코드',
+    deviceId: 'swagger',
+    suggestedName: '웰리',
+  },
+};
+
 export const TokenPairSchema = z.object({
-  accessToken: z.string().describe('1시간 동안 쓰는 JWT. 요청마다 Authorization 헤더로 보냅니다.'),
-  refreshToken: z.string().describe('재발급에만 쓰는 JWT. 마지막 재발급부터 90일 동안 쓸 수 있습니다.'),
+  accessToken: z.string().meta({
+    description: '1시간 동안 쓰는 JWT. 요청마다 Authorization 헤더로 보냅니다.',
+    example: 'eyJhbGciOiJIUzI1NiJ9.access',
+  }),
+  refreshToken: z.string().meta({
+    description: '재발급에만 쓰는 JWT. 마지막 재발급부터 90일 동안 쓸 수 있습니다.',
+    example: 'eyJhbGciOiJIUzI1NiJ9.refresh',
+  }),
 });
 
 export const LoginResultSchema = TokenPairSchema.extend({
   isNewUser: z.boolean(),
   requiresConsents: z.boolean().describe('필수 동의를 받아야 하는지'),
-  suggestedCallName: z.string().nullable().describe('필수 동의 전에만 줍니다. 서버에는 저장하지 않습니다.'),
+  suggestedCallName: z
+    .string()
+    .nullable()
+    .meta({ description: '필수 동의 전에만 줍니다. 서버에는 저장하지 않습니다.', example: '웰리' }),
   user: UserProfileSchema,
 });
 
