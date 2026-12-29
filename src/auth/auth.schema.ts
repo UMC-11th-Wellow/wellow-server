@@ -48,7 +48,9 @@ export const LOGIN_EXAMPLES: Record<SocialLogin['provider'], SocialLogin> = {
   },
 };
 
-export const RefreshSchema = z.object({ refreshToken: token.meta({ example: '로그인 응답의 refreshToken' }) });
+export const RefreshSchema = z.object({
+  refreshToken: token.meta({ description: '마지막으로 받은 리프레시 토큰', example: '로그인 응답의 refreshToken' }),
+});
 
 export const TokenPairSchema = z.object({
   accessToken: z.string().meta({
