@@ -12,10 +12,18 @@ const ISSUER = 'wellow-server';
 const ACCESS = { audience: 'wellow-access', seconds: 60 * 60 };
 const REFRESH = { audience: 'wellow-refresh', seconds: 90 * 24 * 60 * 60 };
 
-/** 저장된 값이 예상과 같을 때만 새 값으로 바꾸고, 바꾸기 전의 값을 돌려줍니다. 비교와 교체 사이에 다른 요청이 끼어들 수 없습니다. */
+/** 앱이 재발급을 겹쳐 보냈을 수 있는 시간. 이 안에 온 이전 토큰은 거절만 하고 로그인은 끊지 않습니다. */
+const REUSE_GRACE_SECONDS = 60;
+
+/**
+ * 저장된 값이 예상과 같을 때만 새 값으로 바꾸고, 바꾸기 전의 값을 돌려줍니다. 비교와 교체 사이에 다른 요청이 끼어들 수 없습니다.
+ * 바꾼 지 오래된 토큰이 다시 오면 훔친 토큰일 수 있으므로 로그인을 끊습니다. 지난 시간은 남은 만료 시간으로 셉니다.
+ */
 const SWAP = `
   local saved = redis.call('GET', KEYS[1])
-  if saved == ARGV[1] then redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) end
+  if saved == ARGV[1] then redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+  elseif saved and string.sub(saved, 1, #ARGV[4]) == ARGV[4]
+    and tonumber(ARGV[3]) - redis.call('TTL', KEYS[1]) > tonumber(ARGV[5]) then redis.call('DEL', KEYS[1]) end
   return saved
 `;
 
@@ -57,7 +65,13 @@ export class LoginSessionService {
     const saved = await available(
       this.redis.eval(SWAP, {
         keys: [keyOf(login.userId)],
-        arguments: [expected, valueOf(login, tokens.refreshToken), String(REFRESH.seconds)],
+        arguments: [
+          expected,
+          valueOf(login, tokens.refreshToken),
+          String(REFRESH.seconds),
+          prefixOf(login),
+          String(REUSE_GRACE_SECONDS),
+        ],
       }),
     );
     if (saved === expected) return tokens;
@@ -112,11 +126,12 @@ export class LoginSessionService {
 }
 
 const keyOf = (userId: string) => `refreshToken:${userId}`;
+const prefixOf = (login: Login) => `${login.loginId}:`;
 /** Redis가 새어 나가도 로그인할 수 없게 토큰은 해시만 둡니다. */
 const valueOf = (login: Login, refreshToken: string) =>
-  `${login.loginId}:${createHash('sha256').update(refreshToken).digest('hex')}`;
+  `${prefixOf(login)}${createHash('sha256').update(refreshToken).digest('hex')}`;
 
-const belongsTo = (saved: string, login: Login) => saved.startsWith(`${login.loginId}:`);
+const belongsTo = (saved: string, login: Login) => saved.startsWith(prefixOf(login));
 
 /** 로그인 상태는 추측하면 안 되므로, Redis가 답하지 않으면 통과시키지 않고 503을 줍니다. */
 async function available<T>(reply: Promise<T>): Promise<T> {

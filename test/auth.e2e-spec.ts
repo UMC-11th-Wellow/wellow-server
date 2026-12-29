@@ -164,6 +164,19 @@ describe('소셜 로그인', () => {
   });
 
   describe('토큰 재발급', () => {
+    it('바꾼 지 1분이 지난 토큰이 다시 오면 로그인을 끊고, 그 전이면 거절만 한다', async () => {
+      const old = await login('refresh-reuse');
+      const { body } = await refresh(old.refreshToken).expect(200);
+      expect(await codeOf(old.refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      const latest = (await refresh(body.result.refreshToken).expect(200)).body.result;
+
+      const later = Date.now() + 61_000;
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+      expect(await codeOf(old.refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      clock.mockRestore();
+      expect(await codeOf(latest.refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+    });
+
     const refresh = (refreshToken: string) =>
       request(app.getHttpServer()).post('/v1/auth/refresh').send({ refreshToken });
     const codeOf = async (refreshToken: string) => (await refresh(refreshToken).expect(401)).body.code;
