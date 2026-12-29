@@ -19,7 +19,12 @@ export const SocialLoginSchema = z.discriminatedUnion('provider', [
   z.object({
     provider: z.literal('google'),
     idToken: token,
-    nonce: z.string().min(1).max(256).optional().describe('Google에 보냈으면 그대로 보냅니다.'),
+    nonce: z
+      .string()
+      .min(1)
+      .max(256)
+      .optional()
+      .describe('Google SDK에 넣은 값 그대로. iPhone SDK는 안 정하면 스스로 넣으므로 꼭 정해서 보냅니다.'),
     ...common,
   }),
   z.object({ provider: z.literal('kakao'), accessToken: token, ...common }),
