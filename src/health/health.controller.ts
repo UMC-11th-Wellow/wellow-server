@@ -5,7 +5,7 @@ import { AllowDuringMaintenance } from '../common/maintenance.js';
 import { successOf } from '../common/response.js';
 import { HealthService } from './health.service.js';
 
-const HealthSchema = z.object({ status: z.literal('ok') });
+const HealthSchema = z.object({ status: z.literal('ok').describe('DB까지 답하면 언제나 ok') });
 
 @ApiTags('System')
 @Controller('health')

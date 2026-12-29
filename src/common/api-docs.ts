@@ -18,6 +18,7 @@ const DURING_MAINTENANCE = 'x-during-maintenance';
 const DESCRIPTION = `
 성공과 실패 모두 본문이 \`{ isSuccess, code, message, result }\`입니다. 앱은 \`code\`로 구분합니다.
 
+- 제목 끝의 번호(\`F9-S\`)는 그 API를 쓰는 Figma V2 화면입니다.
 - API를 펼치고 **Execute**를 누르면 이 서버로 실제 요청을 보냅니다.
 - 응답 헤더의 \`X-Request-Id\`로 서버 로그를 찾을 수 있습니다. 문의할 때 함께 알려 주세요.
 `;

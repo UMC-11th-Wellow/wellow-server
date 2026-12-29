@@ -86,7 +86,7 @@ src/routines/
 
 ```ts
 @Post()
-@ApiOperation({ summary: '루틴 만들기', description: '이름만 알아서는 모르는 규칙을 적습니다.' })
+@ApiOperation({ summary: '루틴 만들기 (F3-02, F3-03)', description: '이름만 알아서는 모르는 규칙을 적습니다.' })
 @ApiCreatedResponse({ description: '만든 루틴', standardSchema: successOf(RoutineSchema) })
 @ApiErrors({ ROUTINE_LIMIT_REACHED: '이미 10개가 있음' })
 create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Routine> {
@@ -100,7 +100,8 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 { "isSuccess": true, "code": "OK", "message": "요청에 성공했어요.", "result": { "id": "..." } }
 ```
 
-- 값의 예시는 스키마에 적습니다: `z.string().meta({ description: '루틴 이름', example: '물 마시기' })`. 정해진 값(`z.enum`)과 날짜는 저절로 채워집니다. **(자동)**
+- 값의 예시는 스키마에 적습니다: `z.string().meta({ description: '루틴 이름', example: '물 마시기' })`. 정해진 값(`z.enum`)과 날짜의 예시는 저절로 채워집니다. 설명은 모든 필드에 적습니다. **(자동)**
+- `summary` 끝에는 이 API를 쓰는 화면 번호(Figma V2 프레임 이름)를 적습니다. 화면이 없는 API에는 적지 않습니다.
 - `@ApiErrors`에는 그 API에서만 나는 오류를 언제 나는지와 함께 적습니다. 형식 오류, 속도 제한, 점검, 서버 오류처럼 공통인 것은 `src/common/api-docs.ts`가 넣습니다.
 - 태그는 하나만 붙이고, 새 태그는 `src/common/api-docs.ts`의 `TAGS`에 설명과 함께 더합니다. **(자동)**
 - 컨트롤러는 `result`에 들어갈 값만 돌려줍니다. 나머지는 `src/common/response.ts`가 붙입니다. 문서에 적는 스키마는 `successOf()`로 감쌉니다.

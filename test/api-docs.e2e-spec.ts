@@ -11,6 +11,7 @@ import { createTestRedis } from './redis.js';
 type Operation = NonNullable<OpenAPIObject['paths'][string]['get']>;
 /** 문서 JSON에서 이 테스트가 보는 부분 */
 interface Schema {
+  description?: string;
   type?: string;
   format?: string;
   enum?: unknown[];
@@ -63,6 +64,19 @@ function withoutExample(schema: Schema, path: string): string[] {
   return ['string', 'number', 'integer'].includes(schema.type ?? '') ? [path] : [];
 }
 
+/** 설명이 없는 필드의 위치 */
+function withoutDescription(schema: Schema | undefined, path: string): string[] {
+  if (!schema) return [];
+  const fields = Object.entries(schema.properties ?? {});
+  return [
+    ...fields.filter(([, field]) => !field.description).map(([key]) => `${path}.${key}`),
+    ...fields.flatMap(([key, field]) => withoutDescription(field, `${path}.${key}`)),
+    ...[schema.items, ...(schema.anyOf ?? []), ...(schema.oneOf ?? [])].flatMap((item) =>
+      withoutDescription(item, path),
+    ),
+  ];
+}
+
 describe('API 문서', () => {
   it('모든 API에 요약, 설명이 있는 태그, 성공 응답이 있다', () => {
     const tags = (document.tags ?? []).filter(({ description }) => description).map(({ name }) => name);
@@ -87,6 +101,19 @@ describe('API 문서', () => {
             .filter(({ examples }) => !examples)
             .flatMap(({ schema }) => withoutExample(schema, name)),
         ),
+      ];
+    });
+    expect(missing).toEqual([]);
+  });
+
+  it('요청과 응답의 모든 필드에 설명이 있다', () => {
+    const missing = operations.flatMap(([name, { parameters = [], requestBody, responses }]) => {
+      const success = Object.entries(responses).find(([status]) => status.startsWith('2'))?.[1] as Content;
+      return [
+        ...parameters.flatMap((item) => ('name' in item && !item.description ? [`${name} ?${item.name}`] : [])),
+        ...withoutDescription((requestBody as Content | undefined)?.content?.['application/json'].schema, name),
+        // 바깥의 isSuccess, code, message는 모든 API가 같아 문서 맨 위에 한 번만 적습니다.
+        ...withoutDescription(success.content?.['application/json'].schema.properties?.result, `${name} result`),
       ];
     });
     expect(missing).toEqual([]);
