@@ -41,7 +41,11 @@ export const ConsentsSchema = z.object({
 /** 철회하면 바로 지우는 데이터 */
 export const PURGED_DATA_SCOPES = ['memories', 'call_transcripts', 'calendar_summaries'] as const;
 export const SavedConsentsSchema = ConsentsSchema.extend({
-  purgedDataScopes: z.array(z.enum(PURGED_DATA_SCOPES)).describe('철회로 바로 지운 데이터. 없으면 빈 배열'),
+  purgedDataScopes: z
+    .array(z.enum(PURGED_DATA_SCOPES))
+    .describe(
+      '철회로 바로 지운 데이터. 없으면 빈 배열. `memories` 기억, `call_transcripts` 대화 글, `calendar_summaries` 바쁜 날 여부',
+    ),
 });
 
 const documentVersion = z.string().min(1).max(32).meta({ example: '2026-12-29-draft' });
@@ -50,13 +54,13 @@ export const SaveConsentsSchema = z.object({
     .array(
       z.discriminatedUnion('granted', [
         z.object({
-          consentType: z.enum(CONSENT_TYPES),
-          granted: z.literal(true),
+          consentType: ConsentTypeSchema,
+          granted: z.literal(true).describe('동의함'),
           documentVersion: documentVersion.describe('화면에 보여 준 문서의 버전'),
         }),
         z.object({
-          consentType: z.enum(CONSENT_TYPES),
-          granted: z.literal(false),
+          consentType: ConsentTypeSchema,
+          granted: z.literal(false).describe('동의하지 않거나 철회함'),
           documentVersion: documentVersion
             .optional()
             .describe('보내지 않아도 됩니다. 마지막으로 동의한 버전으로 적습니다.'),
@@ -67,7 +71,8 @@ export const SaveConsentsSchema = z.object({
     .max(CONSENT_TYPES.length)
     .refine((items) => new Set(items.map((item) => item.consentType)).size === items.length, {
       message: '같은 항목을 두 번 보낼 수 없어요.',
-    }),
+    })
+    .describe('바꿀 항목'),
 });
 
 /** API 문서에서 골라 보낼 수 있는 요청 */

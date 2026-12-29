@@ -29,7 +29,7 @@ export class ConsentsController {
   @Put()
   @AllowWithoutConsent()
   @ApiOperation({
-    summary: '동의 저장과 철회',
+    summary: '동의 저장과 철회 (F1-03, F4-02a, F7-09a)',
     description:
       '바꿀 항목만 보냅니다. 하나라도 받을 수 없으면 아무것도 저장하지 않습니다. `memory_storage`를 철회하면 기억과 대화 글을, `calendar_read`를 철회하면 바쁜 날 여부를 바로 지웁니다.',
   })
