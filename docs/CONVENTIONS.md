@@ -19,7 +19,7 @@ src/
   app.setup.ts      공통 설정(경로 앞부분 /v1, 응답 형식, 요청 검증, API 문서)
   config/env.ts     환경 변수
   common/           여러 기능이 함께 쓰는 코드
-  db/schema.ts      DB 테이블
+  db/schema/        DB 테이블(주제별 파일)
   <기능>/           기능 하나에 폴더 하나
 test/               여러 기능을 이어서 확인하는 테스트
 ```
@@ -36,6 +36,22 @@ src/routines/
 ```
 
 다른 기능의 코드가 필요하면 그 모듈이 `exports`로 공개한 서비스를 씁니다.
+
+폴더 이름은 아래처럼 맞춥니다. 폴더는 그 기능을 만들 때 만듭니다.
+
+| 폴더 | 맡는 일 | 주로 쓰는 테이블(`src/db/schema/`) |
+|---|---|---|
+| `auth` | 로그인, 로그아웃, 탈퇴 | `users.ts` |
+| `me` | 내 정보, 동의, 기기, 알림 설정 | `users.ts` `consents.ts` `notifications.ts` |
+| `home` | 홈 화면 | 여러 기능의 서비스 |
+| `routines` | 루틴 | `routines.ts` |
+| `checkins` | 체크, 하루 제출, 글 회고 | `routines.ts` |
+| `calls` | 통화 | `calls.ts` |
+| `memories` | 웰리의 기억 | `memories.ts` |
+| `adjustments` | 루틴 조정 | `adjustments.ts` |
+| `records` | 달력, 주간 리포트, 기념품, 앨범 | `records.ts` |
+| `notifications` | 알림함, 아침 인사 | `notifications.ts` |
+| `subscriptions` | 구독, 결제 | `subscriptions.ts` |
 
 ## 3. 이름
 
@@ -111,7 +127,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 
 ## 7. 데이터베이스
 
-1. `src/db/schema.ts`를 고칩니다. `createdAt`처럼 쓰면 DB에는 `created_at`으로 만들어집니다.
+1. `src/db/schema/`에서 주제에 맞는 파일을 고칩니다. `createdAt`처럼 쓰면 DB에는 `created_at`으로 만들어집니다.
 2. `pnpm db:generate`로 SQL을 만들고 직접 읽어 봅니다.
 3. `pnpm db:migrate`로 적용합니다.
 
@@ -120,6 +136,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 - 컬럼 삭제와 이름 변경은 두 번에 나눕니다. 새 컬럼을 먼저 추가해 배포하고, 옛 컬럼은 그것을 쓰지 않는 버전이 실제로 배포된 것을 확인한 뒤 지웁니다.
 - 사용자 데이터 쿼리에는 항상 `userId` 조건을 넣습니다.
 - 사용자 데이터 테이블은 `users`에 `ON DELETE CASCADE`로 연결해 탈퇴할 때 함께 지워지게 합니다.
+- 정해진 값만 받는 컬럼은 `TONES`처럼 목록을 한 번만 적고 `oneOf`로 제약을 겁니다. 요청 검증(zod)도 그 목록을 씁니다.
 - 여러 테이블을 함께 바꾸면 트랜잭션으로 묶습니다.
 - SQL에 값을 문자열로 이어 붙이지 않습니다. Drizzle이나 `sql` 템플릿으로 넘깁니다.
 
@@ -147,5 +164,6 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 
 - 기능 테스트는 코드 옆에 `이름.spec.ts`로, 여러 기능을 잇는 테스트는 `test/이름.e2e-spec.ts`로 둡니다.
 - 테스트 이름은 동작을 한국어 문장으로 씁니다: `it('남의 루틴을 요청하면 404를 준다')`
+- DB를 쓰는 테스트는 `test/db.ts`의 `createTestDb()`를 씁니다. Docker 없이 실제 마이그레이션을 적용한 PostgreSQL이 메모리에서 돕니다.
 - 새 API는 정상, 잘못된 입력, 로그인 안 함, 다른 사용자의 데이터를 확인합니다.
 - 실제 외부 서비스와 유료 API는 부르지 않습니다.

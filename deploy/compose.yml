@@ -19,8 +19,11 @@ x-server: &server
     DB_NAME: wellow
     DB_USER: wellow
     DB_SSL: 'false'
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
   depends_on:
     db: { condition: service_healthy }
+    redis: { condition: service_healthy }
 
 services:
   api:
@@ -41,16 +44,42 @@ services:
 
   db:
     <<: *common
-    image: postgres:16
+    image: postgres:18
     mem_limit: 512m
     environment:
       POSTGRES_USER: wellow
       POSTGRES_PASSWORD: ${DB_PASSWORD:?.env에 DB_PASSWORD 필요}
       POSTGRES_DB: wellow
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata18:/var/lib/postgresql
     healthcheck:
       test: ['CMD', 'pg_isready', '-U', 'wellow', '-d', 'wellow']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # 리프레시 토큰을 저장합니다. 지워지면 모두 다시 로그인해야 하므로 디스크에 저장하고,
+  # 메모리가 차도 키를 지우지 않습니다(noeviction).
+  redis:
+    <<: *common
+    image: redis:8-alpine
+    mem_limit: 256m
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?.env에 REDIS_PASSWORD 필요}
+      - --appendonly
+      - 'yes'
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - noeviction
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
       interval: 5s
       timeout: 3s
       retries: 20
@@ -127,7 +156,8 @@ networks:
     internal: true
 
 volumes:
-  pgdata:
+  pgdata18:
+  redisdata:
   runner:
   trigger:
   result:
