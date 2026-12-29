@@ -218,6 +218,15 @@ describe('소셜 로그인', () => {
       expect(await codeOf(old.refreshToken)).toBe('AUTH_LOGGED_IN_ELSEWHERE');
     });
 
+    it('탈퇴 처리 중이면 403을, 이미 지워진 계정이면 401을 준다', async () => {
+      const { refreshToken, user } = await login('refresh-deleting');
+      const mine = eq(schema.users.id, user.id);
+      await db.update(schema.users).set({ status: 'deleting', deletionRequestedAt: new Date() }).where(mine);
+      expect((await refresh(refreshToken).expect(403)).body.code).toBe('ACCOUNT_DELETING');
+      await db.delete(schema.users).where(mine);
+      expect(await codeOf(refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+    });
+
     it('액세스 토큰, 틀린 토큰, 로그아웃한 토큰, 90일이 지난 토큰은 거절한다', async () => {
       const { accessToken, refreshToken, user } = await login('refresh-bad');
       expect(await codeOf(accessToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');

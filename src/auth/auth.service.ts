@@ -8,7 +8,7 @@ import { notificationSettings } from '../db/schema/notifications.js';
 import { deviceTokens, userIdentities, users } from '../db/schema/users.js';
 import { ConsentsService, missingRequired } from '../me/consents.service.js';
 import { ProfileService } from '../me/profile.service.js';
-import type { LoginResult, SocialLogin } from './auth.schema.js';
+import type { LoginResult, SocialLogin, TokenPair } from './auth.schema.js';
 import { LoginSessionService } from './login-session.service.js';
 import { SocialVerifier } from './social/social-verifier.js';
 import type { AuthProvider } from './social/social-verifier.js';
@@ -42,6 +42,15 @@ export class AuthService {
       suggestedCallName: requiresConsents ? toCallName(login.suggestedName ?? account.name) : null,
       user,
     };
+  }
+
+  async refresh(refreshToken: string, now: Date): Promise<TokenPair> {
+    const login = await this.sessions.readRefreshToken(refreshToken, now);
+    // 탈퇴한 계정의 로그인 정보가 Redis에 남아 있으면, 재발급은 되고 다른 요청은 401이라 앱이 로그인 화면으로 가지 못합니다.
+    const [user] = await this.db.select({ status: users.status }).from(users).where(eq(users.id, login.userId));
+    if (!user) throw new AppError('AUTH_INVALID_REFRESH_TOKEN');
+    if (user.status === 'deleting') throw new AppError('ACCOUNT_DELETING');
+    return this.sessions.refresh(login, refreshToken, now);
   }
 
   private findOrCreateUser(provider: AuthProvider, providerUserId: string, now: Date) {

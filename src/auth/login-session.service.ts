@@ -33,7 +33,7 @@ const SWAP = `
 `;
 
 /** 토큰에 담긴 사용자와 로그인. `loginId`는 로그인할 때마다 새로 만듭니다. */
-interface Login {
+export interface Login {
   userId: string;
   loginId: string;
 }
@@ -61,10 +61,15 @@ export class LoginSessionService {
     return tokens;
   }
 
-  /** 두 토큰을 모두 새로 주고, 이전 리프레시 토큰은 바로 못 쓰게 합니다. 만료는 다시 90일이 됩니다. */
-  async refresh(refreshToken: string, now: Date): Promise<TokenPair> {
+  /** 리프레시 토큰에 담긴 로그인. 아직 쓸 수 있는 토큰인지는 `refresh`에서 봅니다. */
+  async readRefreshToken(refreshToken: string, now: Date): Promise<Login> {
     const login = await this.read(refreshToken, REFRESH.audience, now);
     if (!login) throw new AppError('AUTH_INVALID_REFRESH_TOKEN');
+    return login;
+  }
+
+  /** 두 토큰을 모두 새로 주고, 이전 리프레시 토큰은 바로 못 쓰게 합니다. 만료는 다시 90일이 됩니다. */
+  async refresh(login: Login, refreshToken: string, now: Date): Promise<TokenPair> {
     const tokens = await this.sign(login, now);
     const expected = valueOf(login, refreshToken);
     const saved = await available(

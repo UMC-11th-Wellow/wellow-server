@@ -7,15 +7,11 @@ import { Public } from './auth.guard.js';
 import { LOGIN_EXAMPLES, LoginResultSchema, RefreshSchema, SocialLoginSchema, TokenPairSchema } from './auth.schema.js';
 import type { LoginResult, Refresh, SocialLogin, TokenPair } from './auth.schema.js';
 import { AuthService } from './auth.service.js';
-import { LoginSessionService } from './login-session.service.js';
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(
-    private readonly auth: AuthService,
-    private readonly sessions: LoginSessionService,
-  ) {}
+  constructor(private readonly auth: AuthService) {}
 
   @Post('social')
   @Public()
@@ -48,10 +44,12 @@ export class AuthController {
   })
   @ApiOkResponse({ description: '새 토큰', standardSchema: successOf(TokenPairSchema) })
   @ApiErrors({
-    AUTH_INVALID_REFRESH_TOKEN: '틀리거나 만료된 토큰, 이미 바꾼 토큰, 로그아웃한 토큰. 앱은 로그인 화면으로 갑니다.',
+    AUTH_INVALID_REFRESH_TOKEN:
+      '틀리거나 만료된 토큰, 이미 바꾼 토큰, 로그아웃하거나 탈퇴한 계정의 토큰. 앱은 로그인 화면으로 갑니다.',
     AUTH_LOGGED_IN_ELSEWHERE: '다른 기기에서 로그인함. 앱은 로그인 화면으로 갑니다.',
+    ACCOUNT_DELETING: '탈퇴 처리 중인 계정',
   })
   refresh(@Body({ schema: RefreshSchema }) body: Refresh): Promise<TokenPair> {
-    return this.sessions.refresh(body.refreshToken, new Date());
+    return this.auth.refresh(body.refreshToken, new Date());
   }
 }
