@@ -88,6 +88,16 @@ describe('ErrorFilter', () => {
     expect(log).toHaveBeenCalledExactlyOnceWith('req-1 GET /v1/routines 500 INTERNAL_ERROR\nError');
   });
 
+  it('DB에 연결할 수 없으면 503을 주고, 그 밖의 DB 오류는 500을 준다', () => {
+    const wrapped = (cause: Error) => new Error('Failed query', { cause });
+    const coded = (code: string) => wrapped(Object.assign(new Error('x'), { code }));
+    for (const code of ['ECONNREFUSED', '57P01', '08006', '53300']) {
+      expect(handle(coded(code))).toMatchObject({ status: 503, body: { code: 'SERVICE_UNAVAILABLE', result: null } });
+    }
+    expect(handle(wrapped(new Error('Connection terminated unexpectedly'))).status).toBe(503);
+    for (const code of ['23505', '42P01', '28P01']) expect(handle(coded(code)).status).toBe(500);
+  });
+
   it('메시지가 없는 오류도 코드 위치를 남긴다', () => {
     // 테스트 도구는 스택 모양을 조금 바꾸므로 Node가 만드는 모양을 직접 넣습니다.
     handle(Object.assign(new TypeError(), { stack: 'TypeError\n    at run (/app/routine.js:1:2)' }));

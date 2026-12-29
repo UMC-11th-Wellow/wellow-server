@@ -43,7 +43,7 @@ export class ErrorFilter implements ExceptionFilter {
     const request = http.getRequest<Request>();
     const response = http.getResponse<Response>();
     const requestId = String(response.locals.requestId);
-    const status = exception instanceof HttpException ? exception.getStatus() : 500;
+    const status = statusFor(exception);
     const code = exception instanceof AppError ? exception.code : codeOf(status);
     const result = exception instanceof AppError ? exception.result : null;
 
@@ -62,6 +62,29 @@ export class ErrorFilter implements ExceptionFilter {
     }
     response.status(status).json({ isSuccess: false, code, message: ERRORS[code].message, result });
   }
+}
+
+function statusFor(exception: unknown): number {
+  if (exception instanceof HttpException) return exception.getStatus();
+  return isDisconnected(exception) ? 503 : 500;
+}
+
+/** 연결 실패를 뜻하는 Node 오류 코드와 PostgreSQL 오류 코드(연결 끊김 08, DB 종료·시작 57P0x, 연결 수 초과 53300) */
+const DISCONNECTED_CODE =
+  /^(ECONNREFUSED|ECONNRESET|EPIPE|ETIMEDOUT|EHOSTUNREACH|ENOTFOUND|EAI_AGAIN|08\w{3}|57P0[1-3]|53300)$/;
+/** pg가 코드 없이 던지는 연결 오류 */
+const DISCONNECTED_MESSAGE = /^(Connection terminated|timeout exceeded when trying to connect|Query read timeout)/;
+
+/** DB에 연결할 수 없는 오류인지. 잠시 뒤 다시 하면 되는 상황이라 앱에 500이 아니라 503으로 알립니다. */
+function isDisconnected(exception: unknown): boolean {
+  let cause = exception;
+  for (let depth = 0; depth < 10 && cause instanceof Error; depth++) {
+    const { code } = cause as { code?: unknown };
+    if (typeof code === 'string' && DISCONNECTED_CODE.test(code)) return true;
+    if (DISCONNECTED_MESSAGE.test(cause.message)) return true;
+    cause = cause.cause;
+  }
+  return false;
 }
 
 function codeOf(status: number): ErrorCode {
