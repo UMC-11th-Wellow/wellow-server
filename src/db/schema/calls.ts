@@ -57,12 +57,25 @@ export const calls = pgTable(
     limitSec: integer().notNull(),
     crisisDetected: boolean().notNull().default(false),
     reconnectCount: smallint().notNull().default(0),
+    /** 서버가 만든 대화 순서(루틴 이름, 약속 등). 대화 내용은 넣지 않습니다. */
     agendaJson: jsonb().notNull(),
+    /** 민감정보를 뺀 요약. 탈퇴할 때까지 두고, 메모리 저장에 동의하지 않은 사용자의 것은 기준일이 지나면 비웁니다. */
     summary: text(),
     suggestCalendarConnect: boolean().notNull().default(false),
+    /**
+     * 통화 후 처리(요약, 기억, 조정 제안) 상태.
+     * 시작할 때 이 값을 조건으로 `processing`으로 바꾼 작업 하나만 처리하고, 결과 저장과 `done`은 한 트랜잭션으로 묶습니다.
+     * 그래야 다시 시도하거나 동시에 돌아도 기억과 제안이 두 번 저장되지 않습니다.
+     */
     postCallStatus: varchar({ length: 16, enum: POST_CALL_STATUSES }).notNull().default('pending'),
+    /** 마지막으로 `processing`이 된 시각. 오래 지났으면 멈춘 것으로 보고 다시 시도합니다. */
+    postCallStartedAt: timestamptz(),
+    postCallAttemptCount: smallint().notNull().default(0),
+    /** 오류 이름이나 코드만 적습니다. 대화 내용과 AI 응답은 적지 않습니다. */
+    postCallLastError: varchar({ length: 255 }),
     usageJson: jsonb(),
     costUsd: numeric({ precision: 10, scale: 6 }).notNull().default('0'),
+    /** 걸린 금지 표현 규칙만 적습니다. 걸린 문장과 대화 내용은 넣지 않습니다. */
     violationsJson: jsonb(),
     startedAt: timestamptz(),
     endedAt: timestamptz(),
@@ -72,6 +85,8 @@ export const calls = pgTable(
   (t) => [
     // 통화에 딸린 기록이 (call_id, user_id)로 연결해, 다른 사용자의 통화를 가리키지 못하게 합니다.
     unique('uq_calls_id_user').on(t.id, t.userId),
+    // 서버가 통화 중에 멈춰 남은 `created`·`connected`는 1분마다 도는 `call-cleanup` 작업이 `failed`나 `ended`로 정리합니다.
+    // 정리하지 않으면 그 사용자는 새 통화를 만들 수 없으므로, 이 작업은 통화 API와 함께 만듭니다.
     uniqueIndex('uq_calls_user_in_progress')
       .on(t.userId)
       .where(sql`${t.status} IN ('created','connected')`),
@@ -86,6 +101,8 @@ export const calls = pgTable(
     check('ck_calls_limit_sec', sql`${t.limitSec} > 0`),
     check('ck_calls_reconnect_count', sql`${t.reconnectCount} BETWEEN 0 AND 1`),
     oneOf('ck_calls_post_call_status', t.postCallStatus, POST_CALL_STATUSES),
+    check('ck_calls_post_call_attempt_count', sql`${t.postCallAttemptCount} >= 0`),
+    check('ck_calls_post_call_started', sql`${t.postCallStatus} <> 'processing' OR ${t.postCallStartedAt} IS NOT NULL`),
   ],
 );
 
@@ -155,6 +172,8 @@ export const callTurns = pgTable(
     index('idx_call_turns_user').on(t.userId),
     check('ck_call_turns_turn_no', sql`${t.turnNo} >= 0`),
     check('ck_call_turns_speech_ms', sql`${t.speechMs} >= 0`),
+    check('ck_call_turns_clip_delay_ms', sql`${t.clipDelayMs} >= 0`),
+    check('ck_call_turns_reply_delay_ms', sql`${t.replyDelayMs} >= 0`),
     check('ck_call_turns_ai_first_sentence_ms', sql`${t.aiFirstSentenceMs} >= 0`),
     check('ck_call_turns_tts_first_audio_ms', sql`${t.ttsFirstAudioMs} >= 0`),
     check('ck_call_turns_audio_in_tokens', sql`${t.audioInTokens} >= 0`),

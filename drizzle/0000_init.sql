@@ -228,6 +228,8 @@ CREATE TABLE "call_turns" (
 	CONSTRAINT "call_turns_call_id_turn_no_pk" PRIMARY KEY("call_id","turn_no"),
 	CONSTRAINT "ck_call_turns_turn_no" CHECK ("call_turns"."turn_no" >= 0),
 	CONSTRAINT "ck_call_turns_speech_ms" CHECK ("call_turns"."speech_ms" >= 0),
+	CONSTRAINT "ck_call_turns_clip_delay_ms" CHECK ("call_turns"."clip_delay_ms" >= 0),
+	CONSTRAINT "ck_call_turns_reply_delay_ms" CHECK ("call_turns"."reply_delay_ms" >= 0),
 	CONSTRAINT "ck_call_turns_ai_first_sentence_ms" CHECK ("call_turns"."ai_first_sentence_ms" >= 0),
 	CONSTRAINT "ck_call_turns_tts_first_audio_ms" CHECK ("call_turns"."tts_first_audio_ms" >= 0),
 	CONSTRAINT "ck_call_turns_audio_in_tokens" CHECK ("call_turns"."audio_in_tokens" >= 0),
@@ -261,6 +263,9 @@ CREATE TABLE "calls" (
 	"summary" text,
 	"suggest_calendar_connect" boolean DEFAULT false NOT NULL,
 	"post_call_status" varchar(16) DEFAULT 'pending' NOT NULL,
+	"post_call_started_at" timestamp with time zone,
+	"post_call_attempt_count" smallint DEFAULT 0 NOT NULL,
+	"post_call_last_error" varchar(255),
 	"usage_json" jsonb,
 	"cost_usd" numeric(10, 6) DEFAULT '0' NOT NULL,
 	"violations_json" jsonb,
@@ -277,7 +282,9 @@ CREATE TABLE "calls" (
 	CONSTRAINT "ck_calls_connected_sec" CHECK ("calls"."connected_sec" >= 0),
 	CONSTRAINT "ck_calls_limit_sec" CHECK ("calls"."limit_sec" > 0),
 	CONSTRAINT "ck_calls_reconnect_count" CHECK ("calls"."reconnect_count" BETWEEN 0 AND 1),
-	CONSTRAINT "ck_calls_post_call_status" CHECK ("calls"."post_call_status" in ('pending', 'processing', 'done', 'failed', 'skipped'))
+	CONSTRAINT "ck_calls_post_call_status" CHECK ("calls"."post_call_status" in ('pending', 'processing', 'done', 'failed', 'skipped')),
+	CONSTRAINT "ck_calls_post_call_attempt_count" CHECK ("calls"."post_call_attempt_count" >= 0),
+	CONSTRAINT "ck_calls_post_call_started" CHECK ("calls"."post_call_status" <> 'processing' OR "calls"."post_call_started_at" IS NOT NULL)
 );
 --> statement-breakpoint
 CREATE TABLE "memories" (

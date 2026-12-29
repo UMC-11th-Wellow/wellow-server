@@ -304,6 +304,30 @@ describe('DB 테이블', () => {
     await db.insert(schema.calls).values(newCall(userId));
   });
 
+  it('통화 후 처리는 시작 시각이 있어야 처리 중이 된다', async () => {
+    const { id: userId } = await addUser();
+    const [call] = await db.insert(schema.calls).values(newCall(userId)).returning();
+    expect(call).toMatchObject({ postCallStatus: 'pending', postCallAttemptCount: 0, postCallStartedAt: null });
+    const update = (values: Partial<typeof schema.calls.$inferInsert>) =>
+      db.update(schema.calls).set(values).where(eq(schema.calls.id, call.id));
+
+    await expect(update({ postCallStatus: 'processing' })).rejects.toMatchObject(
+      rejectedBy('ck_calls_post_call_started'),
+    );
+    await update({ postCallStatus: 'processing', postCallStartedAt: new Date(), postCallAttemptCount: 1 });
+    await update({ postCallStatus: 'failed', postCallLastError: 'TimeoutError' });
+  });
+
+  it('통화 딜레이는 0보다 작을 수 없다', async () => {
+    const { id: userId } = await addUser();
+    const [{ id: callId }] = await db.insert(schema.calls).values(newCall(userId)).returning();
+    const add = (values: Partial<typeof schema.callTurns.$inferInsert>) =>
+      db.insert(schema.callTurns).values({ callId, userId, turnNo: 1, ...values });
+    await expect(add({ clipDelayMs: -1 })).rejects.toMatchObject(rejectedBy('ck_call_turns_clip_delay_ms'));
+    await expect(add({ replyDelayMs: -1 })).rejects.toMatchObject(rejectedBy('ck_call_turns_reply_delay_ms'));
+    await add({ clipDelayMs: 0, replyDelayMs: 900 });
+  });
+
   it('푸시 토큰은 한 계정에서만 켜져 있다', async () => {
     const [before, after] = [await addUser(), await addUser()];
     const token = { deviceId: 'phone', tokenType: 'apns' as const, token: 'token' };

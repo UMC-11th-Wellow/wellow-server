@@ -137,8 +137,10 @@ export const dailySubmissions = pgTable(
     reflectedAt: timestamptz(),
     conditionScore: smallint(),
     conditionWord: varchar({ length: 32 }),
+    /** AI가 만든 한 줄. 60자를 넘거나 민감정보가 있으면 정해 둔 문장을 씁니다. */
     wellyLine: varchar({ length: 60 }),
     wellyPoseCode: varchar({ length: 24, enum: WELLY_POSES }),
+    /** AI가 뽑은 키워드. 8자를 넘거나 민감정보가 있으면 비워 둡니다. */
     sceneKeyword: varchar({ length: 8 }),
     calendarBusyTomorrow: boolean(),
     createdAt: createdAt(),

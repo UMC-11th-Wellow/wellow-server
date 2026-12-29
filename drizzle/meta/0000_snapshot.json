@@ -1,5 +1,5 @@
 {
-  "id": "8de5eca2-ac5f-42d6-a46d-589b9c4510e9",
+  "id": "8316d834-a1cd-414a-9433-550ab14bfb30",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1904,6 +1904,14 @@
           "name": "ck_call_turns_speech_ms",
           "value": "\"call_turns\".\"speech_ms\" >= 0"
         },
+        "ck_call_turns_clip_delay_ms": {
+          "name": "ck_call_turns_clip_delay_ms",
+          "value": "\"call_turns\".\"clip_delay_ms\" >= 0"
+        },
+        "ck_call_turns_reply_delay_ms": {
+          "name": "ck_call_turns_reply_delay_ms",
+          "value": "\"call_turns\".\"reply_delay_ms\" >= 0"
+        },
         "ck_call_turns_ai_first_sentence_ms": {
           "name": "ck_call_turns_ai_first_sentence_ms",
           "value": "\"call_turns\".\"ai_first_sentence_ms\" >= 0"
@@ -2085,6 +2093,25 @@
           "notNull": true,
           "default": "'pending'"
         },
+        "post_call_started_at": {
+          "name": "post_call_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "post_call_attempt_count": {
+          "name": "post_call_attempt_count",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "post_call_last_error": {
+          "name": "post_call_last_error",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "usage_json": {
           "name": "usage_json",
           "type": "jsonb",
@@ -2254,6 +2281,14 @@
         "ck_calls_post_call_status": {
           "name": "ck_calls_post_call_status",
           "value": "\"calls\".\"post_call_status\" in ('pending', 'processing', 'done', 'failed', 'skipped')"
+        },
+        "ck_calls_post_call_attempt_count": {
+          "name": "ck_calls_post_call_attempt_count",
+          "value": "\"calls\".\"post_call_attempt_count\" >= 0"
+        },
+        "ck_calls_post_call_started": {
+          "name": "ck_calls_post_call_started",
+          "value": "\"calls\".\"post_call_status\" <> 'processing' OR \"calls\".\"post_call_started_at\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false
