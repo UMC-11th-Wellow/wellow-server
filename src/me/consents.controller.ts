@@ -14,7 +14,7 @@ export class ConsentsController {
 
   @Get()
   @ApiOperation({
-    summary: '항목별 동의 상태와 지금 문서 버전 조회',
+    summary: '항목별 동의 상태와 지금 문서 버전 조회 (F7-09)',
     description: '한 번도 고르지 않은 항목도 `granted: false`로 나옵니다. 언제나 7개입니다.',
   })
   @ApiOkResponse({ description: '필수 항목이 먼저 나옵니다.', standardSchema: successOf(ConsentsSchema) })
