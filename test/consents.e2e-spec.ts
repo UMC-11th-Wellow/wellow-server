@@ -203,8 +203,10 @@ describe('동의', () => {
           updatedOn: '2027-01-01',
         });
       }
-      await put(user, [agree('memory_storage')]).expect(200);
-      await put(user, [revoke('memory_storage')]).expect(200);
+      const agreed = await put(user, [agree('memory_storage')]).expect(200);
+      expect(agreed.body.result.purgedDataScopes).toEqual([]);
+      const revoked = await put(user, [revoke('memory_storage')]).expect(200);
+      expect(revoked.body.result.purgedDataScopes).toEqual(['memories', 'call_transcripts']);
       const left = await db.select().from(schema.memories);
       expect(left.map((memory) => memory.userId)).toEqual([other.id]);
     });

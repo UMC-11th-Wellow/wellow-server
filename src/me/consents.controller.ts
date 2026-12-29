@@ -1,11 +1,12 @@
-import { Body, Controller, Get, Headers, Put } from '@nestjs/common';
+import { Body, Controller, Get, Put, Req } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { CurrentUser } from '../auth/auth.guard.js';
 import type { LoginUser } from '../auth/auth.guard.js';
 import { successOf } from '../common/response.js';
 import { AllowWithoutConsent } from './consent.guard.js';
-import { ConsentsSchema, SaveConsentsSchema } from './consents.schema.js';
-import type { Consents, SaveConsents } from './consents.schema.js';
+import { ConsentsSchema, SaveConsentsSchema, SavedConsentsSchema } from './consents.schema.js';
+import type { Consents, SaveConsents, SavedConsents } from './consents.schema.js';
 import { ConsentsService } from './consents.service.js';
 
 @ApiTags('Me')
@@ -27,14 +28,14 @@ export class ConsentsController {
   @Put()
   @AllowWithoutConsent()
   @ApiOperation({ summary: '동의 저장과 철회', description: '하나라도 받을 수 없으면 아무것도 저장하지 않습니다.' })
-  @ApiOkResponse({ standardSchema: successOf(ConsentsSchema) })
+  @ApiOkResponse({ standardSchema: successOf(SavedConsentsSchema) })
   async save(
     @CurrentUser() user: LoginUser,
     @Body({ schema: SaveConsentsSchema }) body: SaveConsents,
-    @Headers('user-agent') userAgent?: string,
-  ): Promise<Consents> {
+    @Req() request: Request,
+  ): Promise<SavedConsents> {
     const now = new Date();
-    await this.consents.save(user, body.items, userAgent, now);
-    return { items: await this.consents.list(user.id, now) };
+    const purgedDataScopes = await this.consents.save(user, body.items, request.get('user-agent'), now);
+    return { items: await this.consents.list(user.id, now), purgedDataScopes };
   }
 }

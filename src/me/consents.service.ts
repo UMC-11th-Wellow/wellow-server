@@ -12,7 +12,7 @@ import { notificationSettings } from '../db/schema/notifications.js';
 import { dailySubmissions } from '../db/schema/routines.js';
 import { users } from '../db/schema/users.js';
 import { isInEffect, LegalService } from '../legal/legal.service.js';
-import type { Consent, SaveConsents } from './consents.schema.js';
+import type { Consent, PurgedDataScope, SaveConsents } from './consents.schema.js';
 
 type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -43,9 +43,15 @@ export class ConsentsService {
     });
   }
 
-  /** 고른 항목을 한 줄씩 기록합니다. 하나라도 받을 수 없으면 전부 저장하지 않습니다. */
-  async save(user: LoginUser, items: SaveConsents['items'], userAgent: string | undefined, now: Date): Promise<void> {
-    await this.db.transaction(async (tx) => {
+  /** 고른 항목을 한 줄씩 기록하고, 철회로 지운 데이터를 돌려줍니다. 하나라도 받을 수 없으면 전부 저장하지 않습니다. */
+  async save(
+    user: LoginUser,
+    items: SaveConsents['items'],
+    userAgent: string | undefined,
+    now: Date,
+  ): Promise<PurgedDataScope[]> {
+    return this.db.transaction(async (tx) => {
+      const purged: PurgedDataScope[] = [];
       // 처리 시각의 순서가 곧 동의의 순서이므로, 같은 사용자의 저장은 한 줄로 세웁니다.
       await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
       const current = await this.legal.currentDocuments(now, tx);
@@ -61,7 +67,7 @@ export class ConsentsService {
           if (REQUIRED_CONSENT_TYPES.some((type) => type === consentType)) {
             throw new AppError('REQUIRED_CONSENT_NOT_REVOCABLE', { consentType });
           }
-          await forgetRevoked(tx, user.id, consentType);
+          purged.push(...(await forgetRevoked(tx, user.id, consentType)));
         }
         const agreed = records.find((record) => record.consentType === consentType)?.documentVersion;
         const documentVersion = item.granted ? item.documentVersion : (agreed ?? currentVersion);
@@ -76,6 +82,7 @@ export class ConsentsService {
           userAgent: userAgent?.slice(0, 255),
         });
       }
+      return purged;
     });
   }
 
@@ -122,18 +129,20 @@ async function assertInEffect(
 }
 
 /** 철회하면 그 동의로 모은 것을 바로 지웁니다. 음성 처리는 통화만 막고 기록은 그대로 둡니다. */
-async function forgetRevoked(tx: Transaction, userId: string, consentType: ConsentType): Promise<void> {
+async function forgetRevoked(tx: Transaction, userId: string, consentType: ConsentType): Promise<PurgedDataScope[]> {
   switch (consentType) {
     case 'memory_storage':
       await tx.delete(memories).where(eq(memories.userId, userId));
       await tx.delete(callTranscripts).where(eq(callTranscripts.userId, userId));
-      return;
+      return ['memories', 'call_transcripts'];
     case 'calendar_read':
       await tx.update(dailySubmissions).set({ calendarBusyTomorrow: null }).where(eq(dailySubmissions.userId, userId));
-      return;
+      return ['calendar_summaries'];
     case 'marketing_push':
       await tx.update(notificationSettings).set({ newsEnabled: false }).where(eq(notificationSettings.userId, userId));
-      return;
+      return [];
+    default:
+      return [];
   }
 }
 

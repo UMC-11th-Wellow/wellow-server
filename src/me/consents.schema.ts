@@ -37,6 +37,12 @@ export const ConsentsSchema = z.object({
   items: z.array(ConsentSchema).meta({ description: '동의 항목 7개', example: EXAMPLE }),
 });
 
+/** 철회하면 바로 지우는 데이터 */
+export const PURGED_DATA_SCOPES = ['memories', 'call_transcripts', 'calendar_summaries'] as const;
+export const SavedConsentsSchema = ConsentsSchema.extend({
+  purgedDataScopes: z.array(z.enum(PURGED_DATA_SCOPES)).describe('철회로 바로 지운 데이터. 없으면 빈 배열'),
+});
+
 export const SaveConsentsSchema = z.object({
   items: z
     .array(
@@ -59,3 +65,5 @@ export const SaveConsentsSchema = z.object({
 export type SaveConsents = z.infer<typeof SaveConsentsSchema>;
 export type Consent = z.infer<typeof ConsentSchema>;
 export type Consents = z.infer<typeof ConsentsSchema>;
+export type SavedConsents = z.infer<typeof SavedConsentsSchema>;
+export type PurgedDataScope = (typeof PURGED_DATA_SCOPES)[number];
