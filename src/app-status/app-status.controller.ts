@@ -1,0 +1,23 @@
+import { Controller, Get, Query } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AllowDuringMaintenance } from '../common/maintenance.js';
+import { LimitPerIp } from '../common/rate-limit.js';
+import { successOf } from '../common/response.js';
+import { AppStatusQuerySchema, AppStatusSchema } from './app-status.schema.js';
+import type { AppStatus, AppStatusQuery } from './app-status.schema.js';
+import { AppStatusService } from './app-status.service.js';
+
+@ApiTags('System')
+@Controller('app/status')
+export class AppStatusController {
+  constructor(private readonly appStatus: AppStatusService) {}
+
+  @Get()
+  @AllowDuringMaintenance()
+  @LimitPerIp(60)
+  @ApiOperation({ summary: '점검 중인지, 업데이트가 필요한지, 고객지원 연락처 조회' })
+  @ApiOkResponse({ standardSchema: successOf(AppStatusSchema) })
+  get(@Query({ schema: AppStatusQuerySchema }) query: AppStatusQuery): AppStatus {
+    return this.appStatus.get(query);
+  }
+}

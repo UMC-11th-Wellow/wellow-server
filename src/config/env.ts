@@ -2,6 +2,8 @@ import { existsSync } from 'node:fs';
 import { z } from 'zod';
 
 const port = z.coerce.number().int().min(1).max(65535);
+/** 비워 두면 쓰지 않는 값 */
+const emptyOr = <T extends z.ZodType<string>>(schema: T) => z.union([z.literal(''), schema]).default('');
 
 // Sentry는 주소 모양이 틀리면 값을 그대로 로그에 찍고 꺼집니다. 그 전에 `https://<공개 키>@<주소>/<프로젝트 번호>` 모양인지 확인합니다.
 const SENTRY_DSN = /^https?:\/\/\w+@[\w.-]+(:\d+)?\/([\w.-]+\/)*\d+$/;
@@ -15,7 +17,19 @@ const EnvSchema = z.object({
   DB_USER: z.string().min(1),
   DB_PASSWORD: z.string().min(1),
   DB_SSL: z.stringbool().default(false),
-  SENTRY_DSN: z.union([z.literal(''), z.url().regex(SENTRY_DSN)]).default(''),
+  REDIS_HOST: z.string().min(1),
+  REDIS_PORT: port.default(6379),
+  REDIS_PASSWORD: z.string().min(1),
+  APP_MINIMUM_VERSION: z
+    .string()
+    .regex(/^\d{1,5}\.\d{1,5}\.\d{1,5}$/)
+    .default('0.0.0'),
+  APP_STORE_URL: emptyOr(z.url({ protocol: /^https$/ })),
+  SUPPORT_EMAIL: emptyOr(z.email()),
+  SUPPORT_HELP_URL: emptyOr(z.url({ protocol: /^https$/ })),
+  MAINTENANCE_MESSAGE: z.string().default(''),
+  MAINTENANCE_ENDS_AT: emptyOr(z.iso.datetime()),
+  SENTRY_DSN: emptyOr(z.url().regex(SENTRY_DSN)),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

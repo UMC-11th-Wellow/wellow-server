@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
 import { DB } from '../src/db/db.module.js';
+import { REDIS } from '../src/redis/redis.module.js';
+import { createTestRedis } from './redis.js';
 
 const EchoSchema = z.strictObject({ name: z.string().min(1) });
 
@@ -31,6 +33,8 @@ describe('앱 공통 설정', () => {
     const module = await Test.createTestingModule({ imports: [AppModule], controllers: [EchoController] })
       .overrideProvider(DB)
       .useValue(db)
+      .overrideProvider(REDIS)
+      .useValue(createTestRedis())
       .compile();
     app = module.createNestApplication<NestExpressApplication>();
     setupApp(app, { devTools: true });

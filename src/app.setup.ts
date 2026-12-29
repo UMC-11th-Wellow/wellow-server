@@ -9,6 +9,8 @@ import { SuccessInterceptor } from './common/response.js';
 /** 실제 실행(main.ts)과 테스트가 같은 설정을 쓰도록 한곳에 둡니다. */
 export function setupApp(app: NestExpressApplication, options: { devTools: boolean }): void {
   app.disable('x-powered-by');
+  // HTTPS를 받는 Caddy가 같은 내부 네트워크에서 넘겨주므로, 내부 주소가 알려 준 접속자 IP만 믿습니다.
+  app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal']);
   app.use(assignRequestId);
   app.setGlobalPrefix('v1');
   app.enableShutdownHooks();

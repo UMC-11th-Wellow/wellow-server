@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
+import { AllowDuringMaintenance } from '../common/maintenance.js';
 import { successOf } from '../common/response.js';
 import { HealthService } from './health.service.js';
 
@@ -12,6 +13,7 @@ export class HealthController {
   constructor(private readonly health: HealthService) {}
 
   @Get()
+  @AllowDuringMaintenance()
   @ApiOperation({ summary: '서버와 DB가 살아 있는지 확인' })
   @ApiOkResponse({ standardSchema: successOf(HealthSchema) })
   async check(): Promise<z.infer<typeof HealthSchema>> {

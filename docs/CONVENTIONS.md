@@ -52,6 +52,7 @@ src/routines/
 | `records` | 달력, 주간 리포트, 기념품, 앨범 | `records.ts` |
 | `notifications` | 알림함, 아침 인사 | `notifications.ts` |
 | `subscriptions` | 구독, 결제 | `subscriptions.ts` |
+| `app-status` | 앱 상태(점검, 업데이트, 고객지원) | 없음(환경 변수) |
 
 ## 3. 이름
 
@@ -161,7 +162,8 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 - 통화 후 처리처럼 요청 밖에서 도는 작업은 오류를 `catch`로 처리하면 Sentry로 가지 않습니다. 그 자리에서 `captureException(error, { tags: { callId } })`를 직접 부릅니다.
 - Sentry에는 오류 이름과 클래스 이름, DB 오류 코드, 외부 API의 응답 상태(숫자), 코드 위치, `requestId`·`callId` 같은 식별자 태그만 보냅니다. 항목을 더하려면 개인정보가 없는지 먼저 확인합니다.
 - 토큰을 검증할 때는 알고리즘, 발급자, 대상을 모두 확인합니다.
-- 로그인처럼 반복 시도를 막아야 하는 API에는 속도 제한을 둡니다.
+- 로그인처럼 반복 시도를 막아야 하는 API에는 속도 제한을 둡니다: `@LimitPerIp(10)`(1분에 IP마다 10번).
+- 점검 중에는 모든 API가 503으로 막힙니다. 점검 중에도 답해야 하면 `@AllowDuringMaintenance()`를 붙입니다.
 - 로그인 없이 쓸 수 있는 API를 만들면 이유를 PR에 적습니다.
 
 ## 11. 테스트

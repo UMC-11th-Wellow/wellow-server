@@ -15,6 +15,8 @@ export const ERRORS = {
   REQUEST_FAILED: { status: 400, message: '요청을 처리할 수 없어요.' },
   /** 예상 못 한 오류 */
   INTERNAL_ERROR: { status: 500, message: '서버에 문제가 생겼어요.' },
+  /** 점검 중. 앱은 점검 화면(F9-S)을 띄웁니다. */
+  MAINTENANCE: { status: 503, message: '지금은 점검 중이에요. 잠시 뒤에 다시 와 주세요.' },
   SERVICE_UNAVAILABLE: { status: 503, message: '지금은 이용할 수 없어요. 잠시 뒤에 다시 시도해 주세요.' },
 } as const satisfies Record<string, { status: number; message: string }>;
 
