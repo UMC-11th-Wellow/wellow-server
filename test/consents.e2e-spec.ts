@@ -5,7 +5,9 @@ import request from 'supertest';
 import type { Db } from '../src/db/db.module.js';
 import * as schema from '../src/db/schema/index.js';
 import type { ConsentType } from '../src/db/schema/consents.js';
+import { SAVE_EXAMPLES, SaveConsentsSchema } from '../src/me/consents.schema.js';
 import type { Consent } from '../src/me/consents.schema.js';
+import { ConsentsService } from '../src/me/consents.service.js';
 import { createTestApp } from './app.js';
 import { createTestDb } from './db.js';
 
@@ -187,12 +189,53 @@ describe('동의', () => {
     });
 
     it('체험이나 플러스면 캘린더 읽기에 동의할 수 있다', async () => {
-      const user = await join();
-      await db.update(users).set({ plan: 'plus' }).where(eq(users.id, user.id));
-      await put(user, [agree('calendar_read')]).expect(200);
+      for (const plan of ['trial', 'plus'] as const) {
+        const user = await join();
+        await db.update(users).set({ plan }).where(eq(users.id, user.id));
+        await put(user, [agree('calendar_read')]).expect(200);
+      }
     });
 
-    it('메모리 저장을 철회하면 내 기억만 지운다', async () => {
+    it('로그인을 확인한 뒤에 탈퇴했으면 저장하지 않는다', async () => {
+      const user = await join();
+      const save = () => app.get(ConsentsService).save(user.id, [agree('marketing_push')], undefined, new Date());
+      await db.update(users).set({ status: 'deleting', deletionRequestedAt: new Date() }).where(eq(users.id, user.id));
+      await expect(save()).rejects.toMatchObject({ code: 'ACCOUNT_DELETING' });
+      await db.delete(users).where(eq(users.id, user.id));
+      await expect(save()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    });
+
+    it('같은 사용자가 동시에 저장해도 응답에는 자기가 저장한 상태가 나온다', async () => {
+      const user = await join();
+      await Promise.all(
+        [true, false, true, false].map(async (granted) => {
+          const item = granted ? agree('marketing_push') : revoke('marketing_push');
+          const items: Consent[] = (await put(user, [item]).expect(200)).body.result.items;
+          expect(items.find(({ consentType }) => consentType === 'marketing_push')).toMatchObject({ granted });
+        }),
+      );
+      expect(await recordsOf(user)).toHaveLength(4);
+    });
+
+    it('철회에는 마지막으로 동의한 버전을, 동의한 적이 없으면 지금 버전을 적는다', async () => {
+      const [agreed, never] = [await join(), await join()];
+      const old = { consentType: 'memory_storage', version: 'old', title: '메모리 저장', required: false } as const;
+      await db.insert(consentDocuments).values({ ...old, effectiveFrom: '2026-01-01' });
+      for (const user of [agreed, never]) {
+        await db.insert(userConsents).values({
+          userId: user.id,
+          consentType: 'memory_storage',
+          documentVersion: 'old',
+          granted: user === agreed,
+          actedAt: new Date('2026-06-01'),
+        });
+        await put(user, [revoke('memory_storage')]).expect(200);
+      }
+      expect(await stateOf(agreed, 'memory_storage')).toMatchObject({ granted: false, agreedVersion: 'old' });
+      expect(await stateOf(never, 'memory_storage')).toMatchObject({ granted: false, agreedVersion: DRAFT });
+    });
+
+    it('메모리 저장을 철회하면 내 기억과 대화 글만 지운다', async () => {
       const [user, other] = [await join(), await join()];
       for (const { id: userId } of [user, other]) {
         await db.insert(schema.memories).values({
@@ -202,13 +245,49 @@ describe('동의', () => {
           createdOn: '2027-01-01',
           updatedOn: '2027-01-01',
         });
+        const [call] = await db
+          .insert(schema.calls)
+          .values({
+            userId,
+            serviceDate: '2027-01-01',
+            planSnapshot: 'free',
+            toneEffective: 'friendly',
+            limitSec: 90,
+            agendaJson: {},
+          })
+          .returning({ id: schema.calls.id });
+        await db.insert(schema.callTranscripts).values({
+          callId: call.id,
+          userId,
+          seq: 1,
+          turnNo: 1,
+          speaker: 'user',
+          text: '산책했어',
+          atSec: '1.0',
+          expiresAt: new Date('2027-02-01'),
+        });
       }
       const agreed = await put(user, [agree('memory_storage')]).expect(200);
       expect(agreed.body.result.purgedDataScopes).toEqual([]);
       const revoked = await put(user, [revoke('memory_storage')]).expect(200);
       expect(revoked.body.result.purgedDataScopes).toEqual(['memories', 'call_transcripts']);
-      const left = await db.select().from(schema.memories);
-      expect(left.map((memory) => memory.userId)).toEqual([other.id]);
+      for (const table of [schema.memories, schema.callTranscripts]) {
+        const left = await db.select({ userId: table.userId }).from(table);
+        expect(left).toEqual([{ userId: other.id }]);
+      }
+    });
+
+    it('캘린더 읽기를 철회하면 바쁜 날 여부를 비우고, 음성 처리를 철회하면 아무것도 지우지 않는다', async () => {
+      const user = await join();
+      const submissions = schema.dailySubmissions;
+      const mine = eq(submissions.userId, user.id);
+      await db.insert(submissions).values({ userId: user.id, serviceDate: '2027-01-01', calendarBusyTomorrow: true });
+      const voice = await put(user, [revoke('voice_processing')]).expect(200);
+      expect(voice.body.result.purgedDataScopes).toEqual([]);
+      expect(await db.select().from(submissions).where(mine)).toMatchObject([{ calendarBusyTomorrow: true }]);
+      const calendar = await put(user, [revoke('calendar_read')]).expect(200);
+      expect(calendar.body.result.purgedDataScopes).toEqual(['calendar_summaries']);
+      expect(await db.select().from(submissions).where(mine)).toMatchObject([{ calendarBusyTomorrow: null }]);
     });
 
     it('마케팅 수신을 철회하면 새 소식 알림도 꺼진다', async () => {
@@ -223,9 +302,26 @@ describe('동의', () => {
     it('형식이 틀리면 400, 로그인하지 않으면 401을 준다', async () => {
       const user = await join();
       const { documentVersion: _, ...withoutVersion } = agree('terms');
-      const wrong = [[], [withoutVersion], [agree('terms'), agree('terms')], [{ consentType: 'x', granted: false }]];
+      const badVersions = [null, 7, '', 'x'.repeat(33)].map((value) => [
+        { ...revoke('memory_storage'), documentVersion: value },
+      ]);
+      const wrong = [
+        ...badVersions,
+        [],
+        [withoutVersion],
+        [agree('terms'), agree('terms')],
+        [{ consentType: 'x', granted: false }],
+      ];
       for (const items of wrong) await put(user, items).expect(400);
       await request(app.getHttpServer()).put('/v1/me/consents').send({ items: REQUIRED }).expect(401);
+    });
+
+    it('API 문서의 요청 예시는 그대로 보낼 수 있다', async () => {
+      const user = await join();
+      for (const { items } of Object.values(SAVE_EXAMPLES)) {
+        expect(SaveConsentsSchema.safeParse({ items }).success).toBe(true);
+        await put(user, items).expect(200);
+      }
     });
   });
 });

@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import type { LoginUser } from '../auth/auth.guard.js';
 import { AppError } from '../common/errors.js';
 import { DB } from '../db/db.module.js';
 import type { Db } from '../db/db.module.js';
@@ -12,7 +11,7 @@ import { notificationSettings } from '../db/schema/notifications.js';
 import { dailySubmissions } from '../db/schema/routines.js';
 import { users } from '../db/schema/users.js';
 import { isInEffect, LegalService } from '../legal/legal.service.js';
-import type { Consent, PurgedDataScope, SaveConsents } from './consents.schema.js';
+import type { Consent, PurgedDataScope, SaveConsents, SavedConsents } from './consents.schema.js';
 
 type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -24,8 +23,9 @@ export class ConsentsService {
   ) {}
 
   /** 모든 항목의 동의 상태. 한 번도 고르지 않은 항목은 동의하지 않은 것으로 나옵니다. */
-  async list(userId: string, now: Date): Promise<Consent[]> {
-    const [documents, records] = await Promise.all([this.legal.currentDocuments(now), this.latestRecords(userId)]);
+  async list(userId: string, now: Date, db: Db | Transaction = this.db): Promise<Consent[]> {
+    const documents = await this.legal.currentDocuments(now, db);
+    const records = await this.latestRecords(userId, db);
     return documents.map(({ consentType, required, version }) => {
       const record = records.find((item) => item.consentType === consentType);
       const granted = record?.granted ?? false;
@@ -43,19 +43,25 @@ export class ConsentsService {
     });
   }
 
-  /** 고른 항목을 한 줄씩 기록하고, 철회로 지운 데이터를 돌려줍니다. 하나라도 받을 수 없으면 전부 저장하지 않습니다. */
+  /** 고른 항목을 한 줄씩 기록하고, 저장한 뒤의 상태를 돌려줍니다. 하나라도 받을 수 없으면 전부 저장하지 않습니다. */
   async save(
-    user: LoginUser,
+    userId: string,
     items: SaveConsents['items'],
     userAgent: string | undefined,
     now: Date,
-  ): Promise<PurgedDataScope[]> {
+  ): Promise<SavedConsents> {
     return this.db.transaction(async (tx) => {
-      const purged: PurgedDataScope[] = [];
+      const purgedDataScopes: PurgedDataScope[] = [];
       // 처리 시각의 순서가 곧 동의의 순서이므로, 같은 사용자의 저장은 한 줄로 세웁니다.
-      await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
+      // 기다리는 동안 요금제나 탈퇴 여부가 바뀔 수 있어 잠근 뒤의 값을 씁니다.
+      const [user] = await tx
+        .select({ plan: users.plan, status: users.status })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('update');
+      if (!user) throw new AppError('UNAUTHORIZED');
+      if (user.status === 'deleting') throw new AppError('ACCOUNT_DELETING');
       const current = await this.legal.currentDocuments(now, tx);
-      const records = await this.latestRecords(user.id, tx);
 
       for (const item of items) {
         const { consentType } = item;
@@ -67,13 +73,14 @@ export class ConsentsService {
           if (REQUIRED_CONSENT_TYPES.some((type) => type === consentType)) {
             throw new AppError('REQUIRED_CONSENT_NOT_REVOCABLE', { consentType });
           }
-          purged.push(...(await forgetRevoked(tx, user.id, consentType)));
+          purgedDataScopes.push(...(await forgetRevoked(tx, userId, consentType)));
         }
-        const agreed = records.find((record) => record.consentType === consentType)?.documentVersion;
-        const documentVersion = item.granted ? item.documentVersion : (agreed ?? currentVersion);
+        const documentVersion = item.granted
+          ? item.documentVersion
+          : ((await lastAgreedVersion(tx, userId, consentType)) ?? currentVersion);
         if (!documentVersion) throw new Error(`${consentType}의 문서가 없습니다.`);
         await tx.insert(userConsents).values({
-          userId: user.id,
+          userId,
           consentType,
           documentVersion,
           granted: item.granted,
@@ -82,7 +89,8 @@ export class ConsentsService {
           userAgent: userAgent?.slice(0, 255),
         });
       }
-      return purged;
+      // 저장한 직후 다른 요청이 바꾼 상태가 섞이지 않게 잠금을 풀기 전에 읽습니다.
+      return { items: await this.list(userId, now, tx), purgedDataScopes };
     });
   }
 
@@ -126,6 +134,22 @@ async function assertInEffect(
     .from(consentDocuments)
     .where(and(eq(consentDocuments.consentType, consentType), eq(consentDocuments.version, version), isInEffect(now)));
   if (!document) throw new AppError('CONSENT_VERSION_NOT_SUPPORTED', { consentType, currentVersion });
+}
+
+async function lastAgreedVersion(
+  tx: Transaction,
+  userId: string,
+  consentType: ConsentType,
+): Promise<string | undefined> {
+  const [record] = await tx
+    .select({ version: userConsents.documentVersion })
+    .from(userConsents)
+    .where(
+      and(eq(userConsents.userId, userId), eq(userConsents.consentType, consentType), eq(userConsents.granted, true)),
+    )
+    .orderBy(desc(userConsents.actedAt))
+    .limit(1);
+  return record?.version;
 }
 
 /** 철회하면 그 동의로 모은 것을 바로 지웁니다. 음성 처리는 통화만 막고 기록은 그대로 둡니다. */

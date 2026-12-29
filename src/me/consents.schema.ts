@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONSENT_TYPES, REQUIRED_CONSENT_TYPES } from '../db/schema/consents.js';
 import { ConsentTypeSchema } from '../legal/legal.schema.js';
 
 export const ConsentSchema = z.object({
@@ -43,6 +44,7 @@ export const SavedConsentsSchema = ConsentsSchema.extend({
   purgedDataScopes: z.array(z.enum(PURGED_DATA_SCOPES)).describe('철회로 바로 지운 데이터. 없으면 빈 배열'),
 });
 
+const documentVersion = z.string().min(1).max(32).meta({ example: '2026-12-29-draft' });
 export const SaveConsentsSchema = z.object({
   items: z
     .array(
@@ -50,9 +52,15 @@ export const SaveConsentsSchema = z.object({
         z.object({
           consentType: z.enum(CONSENT_TYPES),
           granted: z.literal(true),
-          documentVersion: z.string().min(1).max(32).describe('화면에 보여 준 문서의 버전'),
+          documentVersion: documentVersion.describe('화면에 보여 준 문서의 버전'),
         }),
-        z.object({ consentType: z.enum(CONSENT_TYPES), granted: z.literal(false) }),
+        z.object({
+          consentType: z.enum(CONSENT_TYPES),
+          granted: z.literal(false),
+          documentVersion: documentVersion
+            .optional()
+            .describe('보내지 않아도 됩니다. 마지막으로 동의한 버전으로 적습니다.'),
+        }),
       ]),
     )
     .min(1)
@@ -61,6 +69,21 @@ export const SaveConsentsSchema = z.object({
       message: '같은 항목을 두 번 보낼 수 없어요.',
     }),
 });
+
+/** API 문서에서 골라 보낼 수 있는 요청 */
+export const SAVE_EXAMPLES: Record<string, SaveConsents> = {
+  '필수 동의': {
+    items: REQUIRED_CONSENT_TYPES.map((consentType) => ({
+      consentType,
+      granted: true,
+      documentVersion: '2026-12-29-draft',
+    })),
+  },
+  '메모리 저장 동의': {
+    items: [{ consentType: 'memory_storage', granted: true, documentVersion: '2026-12-29-draft' }],
+  },
+  '메모리 저장 철회': { items: [{ consentType: 'memory_storage', granted: false }] },
+};
 
 export type SaveConsents = z.infer<typeof SaveConsentsSchema>;
 export type Consent = z.infer<typeof ConsentSchema>;

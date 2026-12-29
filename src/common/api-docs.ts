@@ -15,6 +15,7 @@ type Errors = Partial<Record<ErrorCode, string>>;
 const ERROR = 'x-error-';
 const DURING_MAINTENANCE = 'x-during-maintenance';
 const PUBLIC = 'x-public';
+const WITHOUT_CONSENT = 'x-without-consent';
 
 const DESCRIPTION = `
 성공과 실패 모두 본문이 \`{ isSuccess, code, message, result }\`입니다. 앱은 \`code\`로 구분합니다.
@@ -28,7 +29,8 @@ const DESCRIPTION = `
 
 1. [카카오디벨로퍼스 REST API 도구](https://developers.kakao.com/tool/rest-api)에서 **앱 변경**으로 웰로우를 고르고 **토큰 발급**을 누릅니다. 웰로우 앱의 멤버만 고를 수 있습니다.
 2. 받은 액세스 토큰을 \`POST /v1/auth/social\`의 \`kakao\` 예시에 넣고 보냅니다.
-3. 한 계정은 한 기기에서만 로그인됩니다. 같은 계정으로 앱을 쓰고 있었다면 앱은 로그아웃됩니다.
+3. 동의 화면을 건너뛴 상태라 대부분의 API가 \`403 CONSENT_REQUIRED\`를 줍니다. \`PUT /v1/me/consents\`의 \`필수 동의\` 예시를 먼저 보냅니다.
+4. 한 계정은 한 기기에서만 로그인됩니다. 같은 계정으로 앱을 쓰고 있었다면 앱은 로그아웃됩니다.
 `;
 
 const TAGS = {
@@ -58,6 +60,9 @@ export const ApiDuringMaintenance = () => ApiExtension(DURING_MAINTENANCE, true)
 
 /** 로그인 없이 쓰는 API라고 문서에 표시합니다. `@Public()`에 들어 있습니다. 표시가 없으면 자물쇠와 로그인 오류가 붙습니다. */
 export const ApiPublic = () => ApiExtension(PUBLIC, true);
+
+/** 필수 동의 전에도 쓰는 API라고 문서에 표시합니다. `@AllowWithoutConsent()`에 들어 있습니다. */
+export const ApiWithoutConsent = () => ApiExtension(WITHOUT_CONSENT, true);
 
 /** `/docs`에 API 문서를, `/docs-json`에 그 원본을 엽니다. */
 export function setupApiDocs(app: NestExpressApplication): void {
@@ -134,7 +139,7 @@ function completeOperation(operation: Operation): void {
     if (typeof when === 'string') errors[code] = when;
   }
   for (const key of Object.keys(marks)) {
-    if (key.startsWith(ERROR) || key === DURING_MAINTENANCE || key === PUBLIC) delete marks[key];
+    if (key.startsWith(ERROR) || [DURING_MAINTENANCE, PUBLIC, WITHOUT_CONSENT].includes(key)) delete marks[key];
   }
   for (const response of Object.values(operation.responses)) {
     if (response && 'description' in response) response.description ||= '성공';
@@ -155,6 +160,10 @@ function commonErrors(operation: Operation, marks: Record<string, unknown>): Err
       ACCOUNT_DELETING: '탈퇴 처리 중인 계정',
       RATE_LIMITED: '한 사용자가 1분에 300번을 넘음',
     }),
+    ...(!marks[PUBLIC] &&
+      !marks[WITHOUT_CONSENT] && {
+        CONSENT_REQUIRED: '필수 동의를 마치지 않음. `result`에 받아야 할 동의가 들어갑니다.',
+      }),
     INTERNAL_ERROR: '예상 못 한 서버 오류',
     SERVICE_UNAVAILABLE: 'DB나 Redis에 연결할 수 없음',
     ...(!marks[DURING_MAINTENANCE] && { MAINTENANCE: '점검 중' }),

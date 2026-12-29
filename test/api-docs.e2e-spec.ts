@@ -168,6 +168,8 @@ describe('API 문서', () => {
       'post /v1/auth/refresh',
       'post /v1/auth/social',
     ]);
+    // 동의 API는 동의하기 전에 쓰므로 CONSENT_REQUIRED가 없습니다.
+    expect(codesOf('get /v1/me/consents', 403)).toEqual(['ACCOUNT_DELETING']);
     expect(codesOf('get /v1/me/consents', 401)).toEqual(['UNAUTHORIZED', 'AUTH_LOGGED_IN_ELSEWHERE']);
   });
 
