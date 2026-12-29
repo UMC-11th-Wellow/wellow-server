@@ -26,7 +26,7 @@ const DESCRIPTION = `
 
 **앱 없이 로그인하기**
 
-1. [카카오디벨로퍼스 REST API 테스트](https://developers.kakao.com/tool/rest-api/open/get/v2-user-me)에서 앱을 웰로우로 바꾸고 **토큰 발급**을 누릅니다. 웰로우 앱의 멤버여야 합니다.
+1. [카카오디벨로퍼스 REST API 도구](https://developers.kakao.com/tool/rest-api)에서 **앱 변경**으로 웰로우를 고르고 **토큰 발급**을 누릅니다. 웰로우 앱의 멤버만 고를 수 있습니다.
 2. 받은 액세스 토큰을 \`POST /v1/auth/social\`의 \`kakao\` 예시에 넣고 보냅니다.
 3. 한 계정은 한 기기에서만 로그인됩니다. 같은 계정으로 앱을 쓰고 있었다면 앱은 로그아웃됩니다.
 `;
