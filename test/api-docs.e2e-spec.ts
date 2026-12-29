@@ -168,6 +168,7 @@ describe('API 문서', () => {
       'post /v1/auth/refresh',
       'post /v1/auth/social',
     ]);
+    expect(codesOf('get /v1/me/consents', 401)).toEqual(['UNAUTHORIZED', 'AUTH_LOGGED_IN_ELSEWHERE']);
   });
 
   it('점검 중에도 답하는 API에는 점검 오류가 나오지 않는다', () => {

@@ -11,7 +11,29 @@ export const ConsentSchema = z.object({
   grantedAt: z.iso.datetime().nullable().describe('지금 동의한 상태일 때만'),
   revokedAt: z.iso.datetime().nullable().describe('지금 철회한 상태일 때만'),
 });
-export const ConsentsSchema = z.object({ items: z.array(ConsentSchema) });
+const EXAMPLE: Consent[] = [
+  {
+    consentType: 'terms',
+    required: true,
+    granted: true,
+    agreedVersion: '2026-12-29-draft',
+    currentVersion: '2026-12-29-draft',
+    needsReconsent: false,
+    grantedAt: '2026-12-29T03:04:05.000Z',
+    revokedAt: null,
+  },
+  {
+    consentType: 'voice_processing',
+    required: false,
+    granted: false,
+    agreedVersion: null,
+    currentVersion: '2026-12-29-draft',
+    needsReconsent: false,
+    grantedAt: null,
+    revokedAt: null,
+  },
+];
+export const ConsentsSchema = z.object({ items: z.array(ConsentSchema).meta({ example: EXAMPLE }) });
 
 export type Consent = z.infer<typeof ConsentSchema>;
 export type Consents = z.infer<typeof ConsentsSchema>;
