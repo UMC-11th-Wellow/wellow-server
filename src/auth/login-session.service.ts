@@ -12,6 +12,13 @@ const ISSUER = 'wellow-server';
 const ACCESS = { audience: 'wellow-access', seconds: 60 * 60 };
 const REFRESH = { audience: 'wellow-refresh', seconds: 90 * 24 * 60 * 60 };
 
+/** 저장된 값이 예상과 같을 때만 새 값으로 바꾸고, 바꾸기 전의 값을 돌려줍니다. 비교와 교체 사이에 다른 요청이 끼어들 수 없습니다. */
+const SWAP = `
+  local saved = redis.call('GET', KEYS[1])
+  if saved == ARGV[1] then redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) end
+  return saved
+`;
+
 /** 토큰에 담긴 사용자와 로그인. `loginId`는 로그인할 때마다 새로 만듭니다. */
 interface Login {
   userId: string;
@@ -37,8 +44,26 @@ export class LoginSessionService {
   async start(userId: string, now: Date): Promise<TokenPair> {
     const login = { userId, loginId: randomUUID() };
     const tokens = await this.sign(login, now);
-    await available(this.redis.set(keyOf(userId), valueOf(login, tokens), { EX: REFRESH.seconds }));
+    await available(this.redis.set(keyOf(userId), valueOf(login, tokens.refreshToken), { EX: REFRESH.seconds }));
     return tokens;
+  }
+
+  /** 두 토큰을 모두 새로 주고, 이전 리프레시 토큰은 바로 못 쓰게 합니다. 만료는 다시 90일이 됩니다. */
+  async refresh(refreshToken: string, now: Date): Promise<TokenPair> {
+    const login = await this.read(refreshToken, REFRESH.audience, now);
+    if (!login) throw new AppError('AUTH_INVALID_REFRESH_TOKEN');
+    const tokens = await this.sign(login, now);
+    const expected = valueOf(login, refreshToken);
+    const saved = await available(
+      this.redis.eval(SWAP, {
+        keys: [keyOf(login.userId)],
+        arguments: [expected, valueOf(login, tokens.refreshToken), String(REFRESH.seconds)],
+      }),
+    );
+    if (saved === expected) return tokens;
+    // 로그인은 같은데 토큰만 다르면 이미 바꾼 토큰이고, 로그인이 다르면 다른 기기에서 로그인한 것입니다.
+    const isElsewhere = typeof saved === 'string' && !belongsTo(saved, login);
+    throw new AppError(isElsewhere ? 'AUTH_LOGGED_IN_ELSEWHERE' : 'AUTH_INVALID_REFRESH_TOKEN');
   }
 
   /** 액세스 토큰이 지금 로그인의 것이면 사용자 ID를 돌려줍니다. */
@@ -47,7 +72,7 @@ export class LoginSessionService {
     if (!login) throw new AppError('UNAUTHORIZED');
     const saved = await available(this.redis.get(keyOf(login.userId)));
     if (!saved) throw new AppError('UNAUTHORIZED');
-    if (!saved.startsWith(`${login.loginId}:`)) throw new AppError('AUTH_LOGGED_IN_ELSEWHERE');
+    if (!belongsTo(saved, login)) throw new AppError('AUTH_LOGGED_IN_ELSEWHERE');
     return login.userId;
   }
 
@@ -88,8 +113,10 @@ export class LoginSessionService {
 
 const keyOf = (userId: string) => `refreshToken:${userId}`;
 /** Redis가 새어 나가도 로그인할 수 없게 토큰은 해시만 둡니다. */
-const valueOf = (login: Login, { refreshToken }: TokenPair) =>
+const valueOf = (login: Login, refreshToken: string) =>
   `${login.loginId}:${createHash('sha256').update(refreshToken).digest('hex')}`;
+
+const belongsTo = (saved: string, login: Login) => saved.startsWith(`${login.loginId}:`);
 
 /** 로그인 상태는 추측하면 안 되므로, Redis가 답하지 않으면 통과시키지 않고 503을 줍니다. */
 async function available<T>(reply: Promise<T>): Promise<T> {

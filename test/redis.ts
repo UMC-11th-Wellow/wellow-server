@@ -17,8 +17,19 @@ export function createTestRedis(): Redis {
     };
     return chain;
   };
+  /** 서버가 쓰는 스크립트는 "값이 같으면 바꾸고 이전 값을 돌려준다" 하나뿐입니다. */
+  const evaluate = (
+    _script: string,
+    { keys: [key], arguments: [expected, next] }: Record<'keys' | 'arguments', string[]>,
+  ) => {
+    const saved = values.get(key) ?? null;
+    if (saved === expected) values.set(key, next);
+    return Promise.resolve(saved);
+  };
   return {
+    eval: evaluate,
     multi,
+    del: (key: string) => Promise.resolve(Number(values.delete(key))),
     get: (key: string) => Promise.resolve(values.get(key) ?? null),
     set: (key: string, value: string) => Promise.resolve(void values.set(key, value)),
     destroy: () => values.clear(),

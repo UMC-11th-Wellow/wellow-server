@@ -163,6 +163,45 @@ describe('소셜 로그인', () => {
     expect((await post({ provider: 'kakao', accessToken: 'deleting' }).expect(403)).body.code).toBe('ACCOUNT_DELETING');
   });
 
+  describe('토큰 재발급', () => {
+    const refresh = (refreshToken: string) =>
+      request(app.getHttpServer()).post('/v1/auth/refresh').send({ refreshToken });
+    const codeOf = async (refreshToken: string) => (await refresh(refreshToken).expect(401)).body.code;
+
+    it('두 토큰을 새로 주고 이전 리프레시 토큰은 못 쓰게 한다', async () => {
+      const old = await login('refresh');
+      const { body } = await refresh(old.refreshToken).expect(200);
+      expect(Object.keys(body.result).sort()).toEqual(['accessToken', 'refreshToken']);
+      await whoAmI(body.result.accessToken).expect(200);
+      expect(await codeOf(old.refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      // 이미 바꾼 토큰을 다시 보내도 지금 로그인은 그대로입니다.
+      await refresh(body.result.refreshToken).expect(200);
+    });
+
+    it('같은 토큰으로 동시에 요청하면 하나만 성공한다', async () => {
+      const { refreshToken } = await login('refresh-race');
+      const responses = await Promise.all([1, 2, 3].map(() => refresh(refreshToken)));
+      expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
+    });
+
+    it('다른 기기에서 로그인했으면 그렇게 알려 준다', async () => {
+      const old = await login('refresh-elsewhere');
+      await login('refresh-elsewhere');
+      expect(await codeOf(old.refreshToken)).toBe('AUTH_LOGGED_IN_ELSEWHERE');
+    });
+
+    it('액세스 토큰, 틀린 토큰, 로그아웃한 토큰, 90일이 지난 토큰은 거절한다', async () => {
+      const { accessToken, refreshToken, user } = await login('refresh-bad');
+      expect(await codeOf(accessToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      expect(await codeOf('x')).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 91 * 24 * 60 * 60 * 1000 });
+      expect(await codeOf(refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      vi.useRealTimers();
+      await redis.del(`refreshToken:${user.id}`);
+      expect(await codeOf(refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+    });
+  });
+
   it('Redis에는 토큰 원문을 두지 않고, 로그에도 토큰을 남기지 않는다', async () => {
     const { user, accessToken, refreshToken } = await login('secret-token');
     const saved = String(await redis.get(`refreshToken:${user.id}`));

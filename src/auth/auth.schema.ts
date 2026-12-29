@@ -48,6 +48,8 @@ export const LOGIN_EXAMPLES: Record<SocialLogin['provider'], SocialLogin> = {
   },
 };
 
+export const RefreshSchema = z.object({ refreshToken: token });
+
 export const TokenPairSchema = z.object({
   accessToken: z.string().meta({
     description: '1시간 동안 쓰는 JWT. 요청마다 Authorization 헤더로 보냅니다.',
@@ -70,5 +72,6 @@ export const LoginResultSchema = TokenPairSchema.extend({
 });
 
 export type SocialLogin = z.infer<typeof SocialLoginSchema>;
+export type Refresh = z.infer<typeof RefreshSchema>;
 export type TokenPair = z.infer<typeof TokenPairSchema>;
 export type LoginResult = z.infer<typeof LoginResultSchema>;

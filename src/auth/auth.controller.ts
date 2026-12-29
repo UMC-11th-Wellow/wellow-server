@@ -4,14 +4,18 @@ import { ApiErrors, ApiRequestExamples } from '../common/api-docs.js';
 import { LimitPerIp } from '../common/rate-limit.js';
 import { successOf } from '../common/response.js';
 import { Public } from './auth.guard.js';
-import { LOGIN_EXAMPLES, LoginResultSchema, SocialLoginSchema } from './auth.schema.js';
-import type { LoginResult, SocialLogin } from './auth.schema.js';
+import { LOGIN_EXAMPLES, LoginResultSchema, RefreshSchema, SocialLoginSchema, TokenPairSchema } from './auth.schema.js';
+import type { LoginResult, Refresh, SocialLogin, TokenPair } from './auth.schema.js';
 import { AuthService } from './auth.service.js';
+import { LoginSessionService } from './login-session.service.js';
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly sessions: LoginSessionService,
+  ) {}
 
   @Post('social')
   @Public()
@@ -31,5 +35,17 @@ export class AuthController {
   })
   login(@Body({ schema: SocialLoginSchema }) body: SocialLogin): Promise<LoginResult> {
     return this.auth.login(body, new Date());
+  }
+
+  @Post('refresh')
+  @Public()
+  @HttpCode(200)
+  @ApiOperation({
+    summary: '토큰 재발급',
+    description: '두 토큰을 모두 새로 줍니다. 이전 리프레시 토큰은 바로 못 씁니다.',
+  })
+  @ApiOkResponse({ standardSchema: successOf(TokenPairSchema) })
+  refresh(@Body({ schema: RefreshSchema }) body: Refresh): Promise<TokenPair> {
+    return this.sessions.refresh(body.refreshToken, new Date());
   }
 }
