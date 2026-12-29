@@ -18,7 +18,7 @@ export class AuthController {
   @LimitPerIp(10)
   @HttpCode(200)
   @ApiOperation({
-    summary: '소셜 로그인과 가입',
+    summary: '소셜 로그인과 가입 (F1-02)',
     description:
       '처음 온 계정이면 가입까지 합니다. 이전 기기의 로그인은 끊기고 푸시도 꺼집니다. `requiresConsents`가 `true`면 동의 화면을 먼저 보여 줍니다.',
   })

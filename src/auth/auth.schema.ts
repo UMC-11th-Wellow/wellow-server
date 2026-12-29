@@ -9,16 +9,16 @@ const common = {
 
 export const SocialLoginSchema = z.discriminatedUnion('provider', [
   z.object({
-    provider: z.literal('apple'),
-    idToken: token,
+    provider: z.literal('apple').describe('소셜 로그인 제공자'),
+    idToken: token.describe('Apple SDK가 준 ID 토큰'),
     nonce: z.string().min(1).max(256).optional().describe('해시하기 전의 원본. 없거나 다르면 401'),
     // TODO: Apple Developer 키를 받으면 리프레시 토큰으로 바꿔 저장합니다. 탈퇴할 때 Apple 연결을 끊는 데 씁니다.
     authorizationCode: z.string().min(1).max(8192).optional().describe('Apple이 준 코드. 아직 쓰지 않습니다.'),
     ...common,
   }),
   z.object({
-    provider: z.literal('google'),
-    idToken: token,
+    provider: z.literal('google').describe('소셜 로그인 제공자'),
+    idToken: token.describe('Google SDK가 준 ID 토큰'),
     nonce: z
       .string()
       .min(1)
@@ -27,13 +27,17 @@ export const SocialLoginSchema = z.discriminatedUnion('provider', [
       .describe('Google SDK에 넣은 값 그대로. iPhone SDK는 안 정하면 스스로 넣으므로 꼭 정해서 보냅니다.'),
     ...common,
   }),
-  z.object({ provider: z.literal('kakao'), accessToken: token, ...common }),
+  z.object({
+    provider: z.literal('kakao').describe('소셜 로그인 제공자'),
+    accessToken: token.describe('카카오 SDK가 준 액세스 토큰'),
+    ...common,
+  }),
 ]);
 
 /** API 문서에서 골라 보낼 수 있는 제공자별 요청 */
 export const LOGIN_EXAMPLES: Record<SocialLogin['provider'], SocialLogin> = {
   kakao: { provider: 'kakao', accessToken: '카카오 액세스 토큰', deviceId: 'swagger' },
-  google: { provider: 'google', idToken: 'Google ID 토큰', deviceId: 'swagger' },
+  google: { provider: 'google', idToken: 'Google ID 토큰', nonce: 'Google SDK에 넣은 값', deviceId: 'swagger' },
   apple: {
     provider: 'apple',
     idToken: 'Apple ID 토큰',
@@ -56,13 +60,13 @@ export const TokenPairSchema = z.object({
 });
 
 export const LoginResultSchema = TokenPairSchema.extend({
-  isNewUser: z.boolean(),
+  isNewUser: z.boolean().describe('이번 로그인으로 가입했는지'),
   requiresConsents: z.boolean().describe('필수 동의를 받아야 하는지'),
   suggestedCallName: z
     .string()
     .nullable()
     .meta({ description: '필수 동의 전에만 줍니다. 서버에는 저장하지 않습니다.', example: '웰리' }),
-  user: UserProfileSchema,
+  user: UserProfileSchema.describe('로그인한 사용자'),
 });
 
 export type SocialLogin = z.infer<typeof SocialLoginSchema>;
