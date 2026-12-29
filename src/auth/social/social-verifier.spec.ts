@@ -101,6 +101,8 @@ describe('카카오 토큰 확인', () => {
     await expect(verify(400, { code: -2 })).rejects.toMatchObject(INVALID);
     fetchMock.mockResolvedValueOnce(new Response('', { status: 401 }));
     await expect(verifyKakao('token', ['100'])).rejects.toMatchObject(INVALID);
+    // HTTP 헤더에 넣을 수 없는 글자라 카카오에 물어볼 것도 없이 틀린 토큰입니다.
+    await expect(verifyKakao('카카오 액세스 토큰', ['100'])).rejects.toMatchObject(INVALID);
     await expect(verify(500, { code: -1 })).rejects.toMatchObject(UNAVAILABLE);
     await expect(verify(429, { code: -10 })).rejects.toMatchObject(UNAVAILABLE);
     await expect(verify(200, {})).rejects.toMatchObject(UNAVAILABLE);
