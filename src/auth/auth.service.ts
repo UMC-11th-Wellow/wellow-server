@@ -30,9 +30,11 @@ export class AuthService {
     const user = await this.profiles.get(userId, consents);
     const requiresConsents = missingRequired(consents).length > 0;
 
-    await this.turnOffOtherDevices(userId, login.deviceId);
-    // 토큰은 마지막에 만듭니다. 앞에서 실패했는데 이전 기기만 로그아웃되는 일이 없게 합니다.
-    const tokens = await this.sessions.start(userId, now);
+    // 로그인은 마지막에 바꿉니다. 실패하면 푸시도 되돌려, 이전 기기가 로그인된 채 알림만 못 받는 일이 없게 합니다.
+    const tokens = await this.db.transaction(async (tx) => {
+      await turnOffOtherDevices(tx, userId, login.deviceId);
+      return this.sessions.start(userId, now);
+    });
     return {
       ...tokens,
       isNewUser,
@@ -64,20 +66,20 @@ export class AuthService {
       return { userId, isNewUser: true };
     });
   }
+}
 
-  /** 한 계정은 한 기기에서만 쓰므로 이전 기기로 알림이 가지 않게 합니다. */
-  private async turnOffOtherDevices(userId: string, deviceId: string | undefined): Promise<void> {
-    await this.db
-      .update(deviceTokens)
-      .set({ isActive: false })
-      .where(
-        and(
-          eq(deviceTokens.userId, userId),
-          eq(deviceTokens.isActive, true),
-          deviceId === undefined ? undefined : ne(deviceTokens.deviceId, deviceId),
-        ),
-      );
-  }
+/** 한 계정은 한 기기에서만 쓰므로 이전 기기로 알림이 가지 않게 합니다. */
+async function turnOffOtherDevices(tx: Pick<Db, 'update'>, userId: string, deviceId: string | undefined) {
+  await tx
+    .update(deviceTokens)
+    .set({ isActive: false })
+    .where(
+      and(
+        eq(deviceTokens.userId, userId),
+        eq(deviceTokens.isActive, true),
+        deviceId === undefined ? undefined : ne(deviceTokens.deviceId, deviceId),
+      ),
+    );
 }
 
 /** 부르는 이름은 10자까지입니다. 이모지처럼 여러 코드로 된 글자가 중간에 잘리지 않게 글자 단위로 줄입니다. */

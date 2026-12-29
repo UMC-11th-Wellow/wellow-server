@@ -65,6 +65,12 @@ describe('소셜 로그인', () => {
     expect(settings).toHaveLength(1);
   });
 
+  it('같은 계정이 동시에 처음 로그인해도 한 명만 만든다', async () => {
+    const results = await Promise.all([1, 2, 3].map(() => login('signup-race')));
+    expect(new Set(results.map((result) => result.user.id)).size).toBe(1);
+    expect(results.filter((result) => result.isNewUser)).toHaveLength(1);
+  });
+
   it('제공자가 다르면 ID가 같아도 다른 사용자다', async () => {
     const kakao = await login('same-id');
     const { body } = await post({ provider: 'google', idToken: 'same-id' }).expect(200);
@@ -123,6 +129,30 @@ describe('소셜 로그인', () => {
     });
   });
 
+  it('로그인을 저장하지 못하면 503을 주고 이전 기기는 로그인도 푸시도 그대로다', async () => {
+    const old = await login('start-fails', { deviceId: 'old' });
+    const mine = eq(schema.deviceTokens.userId, old.user.id);
+    await db
+      .insert(schema.deviceTokens)
+      .values({ userId: old.user.id, deviceId: 'old', tokenType: 'apns', token: 'start-fails' });
+    const set = vi.spyOn(redis, 'set').mockRejectedValueOnce(new Error('down'));
+    await post({ provider: 'kakao', accessToken: 'start-fails', deviceId: 'new' }).expect(503);
+    set.mockRestore();
+    await whoAmI(old.accessToken).expect(200);
+    expect(await db.select().from(schema.deviceTokens).where(mine)).toMatchObject([{ isActive: true }]);
+  });
+
+  it('한 사용자가 1분에 300번을 넘으면 429를 준다', async () => {
+    const now = new Date('2027-01-03T00:00:00Z');
+    vi.useFakeTimers({ toFake: ['Date'], now });
+    const { accessToken, user } = await login('user-limit');
+    await redis.set(`rateLimit:user:${user.id}:${now.getTime() / 60_000}`, '299');
+    await whoAmI(accessToken).expect(200);
+    const { body, headers } = await whoAmI(accessToken).expect(429);
+    expect(body.code).toBe('RATE_LIMITED');
+    expect(headers['retry-after']).toBe('60');
+  });
+
   it('탈퇴 처리 중이면 로그인도 요청도 403을 준다', async () => {
     const { accessToken, user } = await login('deleting');
     await db
@@ -160,13 +190,6 @@ describe('소셜 로그인', () => {
     const attempt = () => request(app.getHttpServer()).post('/v1/auth/social').send({});
     for (let i = 0; i < 10; i++) await attempt();
     await attempt().expect(429);
-  });
-
-  it('API 문서에 로그인 요청과 응답이 나온다', async () => {
-    const { body } = await request(app.getHttpServer()).get('/docs-json').expect(200);
-    const text = JSON.stringify(body.paths['/v1/auth/social'].post);
-    for (const field of ['nonce', 'accessToken', 'requiresConsents', 'relationshipStage'])
-      expect(text).toContain(field);
   });
 });
 

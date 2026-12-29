@@ -64,6 +64,19 @@ describe('Apple·Google ID 토큰 확인', () => {
     for (const token of tokens) await expect(verifyGoogle(token, undefined, rule)).rejects.toMatchObject(INVALID);
   });
 
+  it('사용자 ID가 비었거나 너무 길거나 글자가 아니면 거절한다', async () => {
+    for (const sub of ['', 'x'.repeat(256), 7]) {
+      await expect(verifyGoogle(await sign({ sub }), undefined, rule)).rejects.toMatchObject(INVALID);
+    }
+  });
+
+  it('어느 키로 서명했는지 알 수 없는 토큰은 거절한다', async () => {
+    const [a, b] = await Promise.all([1, 2].map(async () => exportJWK((await generateKeyPair('RS256')).publicKey)));
+    const token = await new SignJWT({}).setProtectedHeader({ alg: 'RS256' }).sign(ours);
+    const keys = createLocalJWKSet({ keys: [a, b] });
+    await expect(verifyGoogle(token, undefined, { ...rule, keys })).rejects.toMatchObject(INVALID);
+  });
+
   it('공개 키를 받지 못하면 토큰 탓으로 돌리지 않고 503을 준다', async () => {
     const keys = () => Promise.reject(new TypeError('fetch failed'));
     await expect(verifyGoogle(await sign(), undefined, { ...rule, keys })).rejects.toMatchObject(UNAVAILABLE);
@@ -86,6 +99,8 @@ describe('카카오 토큰 확인', () => {
   it('틀린 토큰은 401, 카카오 장애는 503을 준다', async () => {
     await expect(verify(401, { code: -401 })).rejects.toMatchObject(INVALID);
     await expect(verify(400, { code: -2 })).rejects.toMatchObject(INVALID);
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 401 }));
+    await expect(verifyKakao('token', ['100'])).rejects.toMatchObject(INVALID);
     await expect(verify(500, { code: -1 })).rejects.toMatchObject(UNAVAILABLE);
     await expect(verify(429, { code: -10 })).rejects.toMatchObject(UNAVAILABLE);
     await expect(verify(200, {})).rejects.toMatchObject(UNAVAILABLE);
@@ -95,7 +110,9 @@ describe('카카오 토큰 확인', () => {
 });
 
 it('앱 ID를 정하지 않은 제공자의 로그인은 막는다', async () => {
-  const verifier = new RealSocialVerifier(parseEnv(process.env));
+  // 내 컴퓨터의 환경 변수에 앱 ID가 있어도 실제 제공자를 부르지 않게 비웁니다.
+  const ids = { APPLE_CLIENT_IDS: '', GOOGLE_CLIENT_IDS: '', KAKAO_APP_IDS: '' };
+  const verifier = new RealSocialVerifier(parseEnv({ ...process.env, ...ids }));
   await expect(verifier.verify({ provider: 'apple', idToken: 'x', nonce: 'n' })).rejects.toMatchObject(UNAVAILABLE);
   await expect(verifier.verify({ provider: 'google', idToken: 'x' })).rejects.toMatchObject(UNAVAILABLE);
   await expect(verifier.verify({ provider: 'kakao', accessToken: 'x' })).rejects.toMatchObject(UNAVAILABLE);

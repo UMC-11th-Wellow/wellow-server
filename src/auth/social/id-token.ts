@@ -12,6 +12,8 @@ const INVALID_TOKEN = [
   errors.JWSInvalid,
   errors.JWSSignatureVerificationFailed,
   errors.JWKSNoMatchingKey,
+  // 토큰에 키 번호(kid)가 없어 어느 키로 확인할지 고를 수 없음
+  errors.JWKSMultipleMatchingKeys,
   errors.JOSEAlgNotAllowed,
   errors.JOSENotSupported,
 ];
@@ -49,14 +51,22 @@ export async function verifyGoogle(
   return { providerUserId: payload.sub, name: typeof payload.name === 'string' ? payload.name : undefined };
 }
 
-async function verifyIdToken(idToken: string, { keys, ...rule }: IdTokenRule): Promise<JWTPayload & { sub: string }> {
+async function verifyIdToken(idToken: string, rule: IdTokenRule): Promise<JWTPayload & { sub: string }> {
+  const payload = await readIdToken(idToken, rule);
+  const { sub } = payload;
+  // 라이브러리는 sub가 있는지만 봅니다. DB에 넣을 수 있는 값인지도 확인합니다.
+  if (typeof sub !== 'string' || sub === '' || sub.length > 255) throw new AppError('AUTH_INVALID_SOCIAL_TOKEN');
+  return { ...payload, sub };
+}
+
+async function readIdToken(idToken: string, { keys, ...rule }: IdTokenRule): Promise<JWTPayload> {
   try {
     const { payload } = await jwtVerify(idToken, keys, {
       ...rule,
       algorithms: ['RS256'],
       requiredClaims: ['sub', 'exp', 'iat'],
     });
-    return payload as JWTPayload & { sub: string };
+    return payload;
   } catch (cause) {
     if (INVALID_TOKEN.some((type) => cause instanceof type)) throw new AppError('AUTH_INVALID_SOCIAL_TOKEN');
     throw new AppError('SERVICE_UNAVAILABLE', null, { cause });
