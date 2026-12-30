@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
 import { DB } from '../src/db/db.module.js';
+import { REDIS } from '../src/redis/redis.module.js';
+import { createTestRedis } from './redis.js';
 
 const EchoSchema = z.strictObject({ name: z.string().min(1) });
 
@@ -31,6 +33,8 @@ describe('앱 공통 설정', () => {
     const module = await Test.createTestingModule({ imports: [AppModule], controllers: [EchoController] })
       .overrideProvider(DB)
       .useValue(db)
+      .overrideProvider(REDIS)
+      .useValue(createTestRedis())
       .compile();
     app = module.createNestApplication<NestExpressApplication>();
     setupApp(app, { devTools: true });
@@ -71,6 +75,15 @@ describe('앱 공통 설정', () => {
     expect(body).toMatchObject({ isSuccess: false, code: 'VALIDATION_ERROR', result: null });
   });
 
+  it('JSON 본문은 64KB까지만 받는다', async () => {
+    const send = (bytes: number) =>
+      request(app.getHttpServer())
+        .post('/v1/echo')
+        .send({ name: 'a'.repeat(bytes - '{"name":""}'.length) });
+    await send(64 * 1024).expect(201);
+    expect((await send(64 * 1024 + 1).expect(413)).body.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
   it('스키마에 맞지 않는 요청은 어디가 틀렸는지 알려 준다', async () => {
     const { body } = await request(app.getHttpServer()).post('/v1/echo').send({ name: '' }).expect(400);
     expect(body).toMatchObject({ isSuccess: false, code: 'VALIDATION_ERROR', result: [{ path: 'name' }] });
@@ -86,8 +99,10 @@ describe('앱 공통 설정', () => {
 
   it('API 문서의 모든 API에 공통 오류 모양이 나온다', async () => {
     const { body } = await request(app.getHttpServer()).get('/docs-json').expect(200);
-    const response = body.paths['/v1/echo'].post.responses.default;
-    const { properties } = response.content['application/json'].schema;
+    const { responses } = body.paths['/v1/echo'].post;
+    expect(Object.keys(responses)).toEqual(['201', '400', '413', '500', '503']);
+    expect(responses['400'].content['application/json'].schema.$ref).toBe('#/components/schemas/ErrorResponse');
+    const { properties } = body.components.schemas.ErrorResponse;
     expect(Object.keys(properties)).toEqual(['isSuccess', 'code', 'message', 'result']);
     expect(properties.code.enum).toContain('NOT_FOUND');
   });
