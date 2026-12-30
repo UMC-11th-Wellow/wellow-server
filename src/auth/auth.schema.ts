@@ -66,14 +66,11 @@ export const TokenPairSchema = z.object({
 export const LoginResultSchema = TokenPairSchema.extend({
   isNewUser: z.boolean().describe('이번 로그인으로 가입했는지'),
   requiresConsents: z.boolean().describe('필수 동의를 받아야 하는지'),
-  suggestedCallName: z
-    .string()
-    .nullable()
-    .meta({
-      description:
-        '이름을 정하기 전, 온보딩을 마치기 전에만 줍니다. 서버에는 저장하지 않으므로, 이름 입력을 건너뛰면 앱이 이 값을 `callName`으로 저장합니다.',
-      example: '웰리',
-    }),
+  suggestedCallName: z.string().nullable().meta({
+    description:
+      '이름을 정하기 전, 온보딩을 마치기 전에만 줍니다. 서버에는 저장하지 않으므로, 이름 입력을 건너뛰면 앱이 이 값을 `callName`으로 저장합니다.',
+    example: '웰리',
+  }),
   user: UserProfileSchema.describe('로그인한 사용자'),
 });
 
