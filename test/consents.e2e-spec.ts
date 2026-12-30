@@ -152,6 +152,7 @@ describe('동의', () => {
       const { body } = await put(user, [agree('marketing_push')])
         .set('User-Agent', 'a'.repeat(300))
         .expect(200);
+      expect(body.code).toBe('CONSENT_SAVE_SUCCESS');
       expect(body.result.items).toHaveLength(7);
       expect(await stateOf(user, 'marketing_push')).toMatchObject({ granted: true, agreedVersion: DRAFT });
       await put(user, [revoke('marketing_push')]).expect(200);

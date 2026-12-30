@@ -109,6 +109,11 @@ describe('소셜 로그인', () => {
     expect((await loginAfter({ callName: null, onboardingCompletedAt: new Date() })).suggestedCallName).toBeNull();
   });
 
+  it('성공하면 이 API의 코드와 문구로 답한다', async () => {
+    const { body } = await post({ provider: 'kakao', accessToken: 'success-code' }).expect(200);
+    expect(body).toMatchObject({ isSuccess: true, code: 'AUTH_LOGIN_SUCCESS', message: '로그인했어요.' });
+  });
+
   it('로그인한 토큰으로 내 요청임을 확인한다', async () => {
     const { accessToken, user } = await login('me');
     const { body } = await whoAmI(accessToken).expect(200);
@@ -183,6 +188,7 @@ describe('소셜 로그인', () => {
     it('두 토큰을 새로 주고 이전 리프레시 토큰은 못 쓰게 한다', async () => {
       const old = await login('refresh');
       const { body } = await refresh(old.refreshToken).expect(200);
+      expect(body.code).toBe('AUTH_REFRESH_SUCCESS');
       expect(Object.keys(body.result).sort()).toEqual(['accessToken', 'refreshToken']);
       await whoAmI(body.result.accessToken).expect(200);
       expect(await codeOf(old.refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');

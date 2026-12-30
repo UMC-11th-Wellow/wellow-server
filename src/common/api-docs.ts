@@ -3,8 +3,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ApiBody, ApiExtension, DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { ApiBodyOptions, OpenAPIObject } from '@nestjs/swagger';
 import { z } from 'zod';
+import type { ErrorSpec } from './common.errors.js';
 import { ERRORS } from './error-codes.js';
-import type { ErrorCode, ErrorSpec } from './error-codes.js';
+import type { ErrorCode } from './error-codes.js';
 import { ErrorResponseSchema } from './errors.js';
 
 type Operation = NonNullable<OpenAPIObject['paths'][string]['get']>;

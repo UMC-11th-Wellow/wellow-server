@@ -1,6 +1,10 @@
+import { glob } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { ConflictException, HttpException, Logger } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
+import { ERRORS } from './error-codes.js';
 import { AppError, ErrorFilter, errorSummary } from './errors.js';
+import { SUCCESSES } from './success-codes.js';
 
 function handle(exception: unknown, headersSent = false) {
   const sent = { status: 0, body: {} as Record<string, unknown> };
@@ -18,6 +22,20 @@ function handle(exception: unknown, headersSent = false) {
   new ErrorFilter().catch(exception, { switchToHttp: () => http } as unknown as ArgumentsHost);
   return { ...sent, response };
 }
+
+describe('성공·오류 코드', () => {
+  it.each([
+    ['success', SUCCESSES],
+    ['errors', ERRORS],
+  ])('모든 `*.%s.ts`의 코드가 빠짐없이, 겹치지 않고 합쳐진다', async (kind, merged) => {
+    const codes: string[] = [];
+    for await (const file of glob(`src/**/*.${kind}.ts`)) {
+      const groups = (await import(pathToFileURL(file).href)) as Record<string, object>;
+      codes.push(...Object.values(groups).flatMap((group) => Object.keys(group)));
+    }
+    expect(codes.toSorted()).toEqual(Object.keys(merged).toSorted());
+  });
+});
 
 describe('errorSummary', () => {
   class TimeoutError extends Error {}
