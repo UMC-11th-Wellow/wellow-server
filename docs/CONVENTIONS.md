@@ -53,6 +53,7 @@ src/routines/
 | `notifications` | 알림함, 아침 인사 | `notifications.ts` |
 | `subscriptions` | 구독, 결제 | `subscriptions.ts` |
 | `app-status` | 앱 상태(점검, 업데이트, 고객지원) | 없음(환경 변수) |
+| `legal` | 약관·동의 문서 | `consents.ts` |
 
 ## 3. 이름
 
@@ -162,7 +163,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 ## 10. 로그와 보안
 
 - 로그는 Nest `Logger`로 남깁니다. `userId`, `requestId` 같은 식별자와 상태만 적고 대화 내용, 이메일, 토큰은 적지 않습니다.
-- 예상 못 한 오류와 서버가 꺼지는 오류만 Sentry로 갑니다(`src/common/sentry.ts`). 코드에서 일부러 던진 오류(`AppError`, 4xx, 503)는 가지 않습니다. 응답 헤더의 `X-Request-Id`를 `requestId` 태그로 검색하면 찾을 수 있습니다.
+- 예상 못 한 오류와 서버가 꺼지는 오류만 Sentry로 갑니다(`src/common/sentry.ts`). 코드에서 일부러 던진 오류(`AppError`, 4xx)는 가지 않습니다. DB 연결이 끊기면 앱에는 503으로 답하지만, 알아채야 하는 장애라 Sentry로도 보냅니다. 다만 `/v1/health`는 503을 일부러 던지므로 Sentry로 가지 않습니다. 응답 헤더의 `X-Request-Id`를 `requestId` 태그로 검색하면 찾을 수 있습니다.
 - 환경 변수가 틀려 서버가 켜지지 못한 오류는 Sentry를 켜기 전에 나므로 Sentry로 가지 않습니다. 배포 로그에서 확인합니다.
 - 통화 후 처리처럼 요청 밖에서 도는 작업은 오류를 `catch`로 처리하면 Sentry로 가지 않습니다. 그 자리에서 `captureException(error, { tags: { callId } })`를 직접 부릅니다.
 - Sentry에는 오류 이름과 클래스 이름, DB 오류 코드, 외부 API의 응답 상태(숫자), 코드 위치, `requestId`·`callId` 같은 식별자 태그만 보냅니다. 항목을 더하려면 개인정보가 없는지 먼저 확인합니다.
