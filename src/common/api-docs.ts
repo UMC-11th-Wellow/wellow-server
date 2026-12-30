@@ -16,6 +16,8 @@ const ERROR = 'x-error-';
 const DURING_MAINTENANCE = 'x-during-maintenance';
 const PUBLIC = 'x-public';
 const WITHOUT_CONSENT = 'x-without-consent';
+const WITHOUT_DB = 'x-without-db';
+const MARKS = [DURING_MAINTENANCE, PUBLIC, WITHOUT_CONSENT, WITHOUT_DB];
 
 const DESCRIPTION = `
 성공과 실패 모두 본문이 \`{ isSuccess, code, message, result }\`입니다. 앱은 \`code\`로 구분합니다.
@@ -63,6 +65,9 @@ export const ApiPublic = () => ApiExtension(PUBLIC, true);
 
 /** 필수 동의 전에도 쓰는 API라고 문서에 표시합니다. `@AllowWithoutConsent()`에 들어 있습니다. */
 export const ApiWithoutConsent = () => ApiExtension(WITHOUT_CONSENT, true);
+
+/** DB도 Redis도 쓰지 않는 API라고 문서에 표시합니다. 연결 오류(503)가 나지 않습니다. */
+export const ApiWithoutDb = () => ApiExtension(WITHOUT_DB, true);
 
 /** `/docs`에 API 문서를, `/docs-json`에 그 원본을 엽니다. */
 export function setupApiDocs(app: NestExpressApplication): void {
@@ -155,7 +160,7 @@ function completeOperation(operation: Operation): void {
     if (typeof when === 'string') errors[code] = when;
   }
   for (const key of Object.keys(marks)) {
-    if (key.startsWith(ERROR) || [DURING_MAINTENANCE, PUBLIC, WITHOUT_CONSENT].includes(key)) delete marks[key];
+    if (key.startsWith(ERROR) || MARKS.includes(key)) delete marks[key];
   }
   for (const response of Object.values(operation.responses)) {
     if (response && 'description' in response) response.description ||= '성공';
@@ -181,7 +186,7 @@ function commonErrors(operation: Operation, marks: Record<string, unknown>): Err
         CONSENT_REQUIRED: '필수 동의를 마치지 않음. `result`에 받아야 할 동의가 들어갑니다.',
       }),
     INTERNAL_ERROR: '예상 못 한 서버 오류',
-    SERVICE_UNAVAILABLE: 'DB나 Redis에 연결할 수 없음',
+    ...(!marks[WITHOUT_DB] && { SERVICE_UNAVAILABLE: 'DB나 Redis에 연결할 수 없음' }),
     ...(!marks[DURING_MAINTENANCE] && { MAINTENANCE: '점검 중' }),
   };
 }

@@ -12,7 +12,11 @@ export const LegalDocumentSchema = z.object({
   version: z.string().meta({ description: '동의를 저장할 때 그대로 보내는 문서 버전', example: '2026-12-29-draft' }),
   title: z.string().meta({ description: '화면에 보여 줄 이름', example: '서비스 이용약관' }),
   required: z.boolean().describe('동의해야 앱을 쓸 수 있는 항목인지'),
-  url: z.url().nullable().meta({ description: '전문 웹페이지. 문서가 없는 항목은 null', example: null }),
+  content: z.string().nullable().meta({
+    description: '앱에서 보여 줄 전문(마크다운). 소제목은 `## `, 문단 사이는 빈 줄입니다. 전문이 없는 항목은 null',
+    example: '## 서비스 이용\n\n웰로우는 웰리와의 AI 대화, 루틴 관리와 회고를 제공해요.',
+  }),
+  url: z.url().nullable().meta({ description: '같은 글을 올린 웹페이지. 없으면 null', example: null }),
   effectiveFrom: z.iso.date().describe('이 버전을 쓰기 시작한 날'),
 });
 export const LegalDocumentsSchema = z.object({ items: z.array(LegalDocumentSchema).describe('동의 항목 7개') });
