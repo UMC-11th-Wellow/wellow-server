@@ -1,8 +1,8 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Post } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiErrors, ApiRequestExamples } from '../common/api-docs.js';
 import { LimitPerIp } from '../common/rate-limit.js';
-import { successOf } from '../common/response.js';
+import { ApiSuccess } from '../common/response.js';
 import { Public } from './auth.guard.js';
 import { LOGIN_EXAMPLES, LoginResultSchema, RefreshSchema, SocialLoginSchema, TokenPairSchema } from './auth.schema.js';
 import type { LoginResult, Refresh, SocialLogin, TokenPair } from './auth.schema.js';
@@ -16,14 +16,13 @@ export class AuthController {
   @Post('social')
   @Public()
   @LimitPerIp(10)
-  @HttpCode(200)
   @ApiOperation({
     summary: '소셜 로그인과 가입 (F1-02)',
     description:
       '처음 온 계정이면 가입까지 합니다. 이전 기기의 로그인은 끊기고 푸시도 꺼집니다. `requiresConsents`가 `true`면 동의 화면을 먼저 보여 줍니다.',
   })
   @ApiRequestExamples(LOGIN_EXAMPLES)
-  @ApiOkResponse({ description: '로그인함', standardSchema: successOf(LoginResultSchema) })
+  @ApiSuccess('AUTH_LOGIN_SUCCESS', LoginResultSchema, '로그인함')
   @ApiErrors({
     AUTH_INVALID_SOCIAL_TOKEN: '소셜 토큰이 틀리거나 만료됨, 다른 앱의 토큰, `nonce`가 다름',
     ACCOUNT_DELETING: '탈퇴 처리 중인 계정',
@@ -36,13 +35,12 @@ export class AuthController {
   @Post('refresh')
   @Public()
   @LimitPerIp(60)
-  @HttpCode(200)
   @ApiOperation({
     summary: '토큰 재발급',
     description:
       '두 토큰을 모두 새로 줍니다. 이전 리프레시 토큰은 바로 못 쓰고, 바꾼 지 1분이 지나 다시 보내면 지금 로그인까지 끊깁니다.',
   })
-  @ApiOkResponse({ description: '새 토큰', standardSchema: successOf(TokenPairSchema) })
+  @ApiSuccess('AUTH_REFRESH_SUCCESS', TokenPairSchema, '새 토큰')
   @ApiErrors({
     AUTH_INVALID_REFRESH_TOKEN:
       '틀리거나 만료된 토큰, 이미 바꾼 토큰, 로그아웃하거나 탈퇴한 계정의 토큰. 앱은 로그인 화면으로 갑니다.',

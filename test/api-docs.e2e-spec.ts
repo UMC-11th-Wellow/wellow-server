@@ -90,6 +90,15 @@ describe('API 문서', () => {
     }
   });
 
+  it('성공 응답에 API마다 정한 코드와 문구가 나온다', () => {
+    const successOf = (name: string) => responseOf(name, 200)?.content?.['application/json'].schema.properties;
+    expect(successOf('post /v1/auth/social')).toMatchObject({
+      code: { enum: ['AUTH_LOGIN_SUCCESS'] },
+      message: { example: '로그인했어요.' },
+    });
+    expect(successOf('get /v1/app/status')).toMatchObject({ code: { enum: ['OK'] } });
+  });
+
   it('요청과 응답의 모든 값에 예시가 있어 그대로 보내 볼 수 있다', () => {
     const missing = operations.flatMap(([name, { parameters = [], requestBody, responses }]) => {
       const bodies = [requestBody, ...Object.values(responses)] as (Content | undefined)[];
