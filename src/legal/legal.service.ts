@@ -11,9 +11,9 @@ export class LegalService {
 
   /** 항목마다 지금 쓰는 버전 하나씩. 시행일이 지났고 끝나지 않은 것 중 시행일이 가장 늦은 문서입니다. */
   async currentDocuments(now: Date): Promise<LegalDocument[]> {
-    const { consentType, version, title, required, url, effectiveFrom, retiredAt } = consentDocuments;
+    const { consentType, version, title, required, content, url, effectiveFrom, retiredAt } = consentDocuments;
     const rows = await this.db
-      .selectDistinctOn([consentType], { consentType, version, title, required, url, effectiveFrom })
+      .selectDistinctOn([consentType], { consentType, version, title, required, content, url, effectiveFrom })
       .from(consentDocuments)
       .where(and(lte(effectiveFrom, koreanDate(now)), or(isNull(retiredAt), gt(retiredAt, now))))
       .orderBy(consentType, desc(effectiveFrom), desc(version));

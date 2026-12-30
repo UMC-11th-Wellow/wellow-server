@@ -103,7 +103,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 
 - 값의 예시는 스키마에 적습니다: `z.string().meta({ description: '루틴 이름', example: '물 마시기' })`. 정해진 값(`z.enum`)과 날짜의 예시는 저절로 채워집니다. 설명은 모든 필드에 적습니다. **(자동)**
 - `summary` 끝에는 이 API를 쓰는 화면 번호(Figma V2 프레임 이름)를 적습니다. 화면이 없는 API에는 적지 않습니다.
-- `@ApiErrors`에는 그 API에서만 나는 오류를 언제 나는지와 함께 적습니다. 형식 오류, 속도 제한, 점검, 서버 오류처럼 공통인 것은 `src/common/api-docs.ts`가 넣습니다.
+- `@ApiErrors`에는 그 API에서만 나는 오류를 언제 나는지와 함께 적습니다. 형식 오류, 속도 제한, 점검, 서버 오류처럼 공통인 것은 `src/common/api-docs.ts`가 넣습니다. DB도 Redis도 쓰지 않는 API에는 `@ApiWithoutDb()`를 붙여 연결 오류(503)를 뺍니다.
 - 태그는 하나만 붙이고, 새 태그는 `src/common/api-docs.ts`의 `TAGS`에 설명과 함께 더합니다. **(자동)**
 - 컨트롤러는 `result`에 들어갈 값만 돌려줍니다. 나머지는 `src/common/response.ts`가 붙입니다. 문서에 적는 스키마는 `successOf()`로 감쌉니다.
 - 돌려줄 내용이 없으면 `result`는 `null`입니다. 본문이 없는 204는 쓰지 않습니다.
@@ -163,7 +163,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 ## 10. 로그와 보안
 
 - 로그는 Nest `Logger`로 남깁니다. `userId`, `requestId` 같은 식별자와 상태만 적고 대화 내용, 이메일, 토큰은 적지 않습니다.
-- 예상 못 한 오류와 서버가 꺼지는 오류만 Sentry로 갑니다(`src/common/sentry.ts`). 코드에서 일부러 던진 오류(`AppError`, 4xx)는 가지 않습니다. DB 연결이 끊기면 앱에는 503으로 답하지만, 알아채야 하는 장애라 Sentry로도 보냅니다. 응답 헤더의 `X-Request-Id`를 `requestId` 태그로 검색하면 찾을 수 있습니다.
+- 예상 못 한 오류와 서버가 꺼지는 오류만 Sentry로 갑니다(`src/common/sentry.ts`). 코드에서 일부러 던진 오류(`AppError`, 4xx)는 가지 않습니다. DB 연결이 끊기면 앱에는 503으로 답하지만, 알아채야 하는 장애라 Sentry로도 보냅니다. 다만 `/v1/health`는 503을 일부러 던지므로 Sentry로 가지 않습니다. 응답 헤더의 `X-Request-Id`를 `requestId` 태그로 검색하면 찾을 수 있습니다.
 - 환경 변수가 틀려 서버가 켜지지 못한 오류는 Sentry를 켜기 전에 나므로 Sentry로 가지 않습니다. 배포 로그에서 확인합니다.
 - 통화 후 처리처럼 요청 밖에서 도는 작업은 오류를 `catch`로 처리하면 Sentry로 가지 않습니다. 그 자리에서 `captureException(error, { tags: { callId } })`를 직접 부릅니다.
 - Sentry에는 오류 이름과 클래스 이름, DB 오류 코드, 외부 API의 응답 상태(숫자), 코드 위치, `requestId`·`callId` 같은 식별자 태그만 보냅니다. 항목을 더하려면 개인정보가 없는지 먼저 확인합니다.

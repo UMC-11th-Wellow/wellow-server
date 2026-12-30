@@ -175,6 +175,10 @@ describe('API 문서', () => {
     expect(codesOf('get /v1/health', 503)).toEqual(['SERVICE_UNAVAILABLE']);
   });
 
+  it('DB도 Redis도 쓰지 않는 API에는 연결 오류가 나오지 않는다', () => {
+    expect(codesOf('get /v1/app/status', 503)).toEqual([]);
+  });
+
   it('문서를 만들 때만 쓰는 표시는 내보내지 않는다', () => {
     expect(JSON.stringify(document)).not.toContain('"x-');
   });
