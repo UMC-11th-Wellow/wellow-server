@@ -1,4 +1,4 @@
-import { boolean, date, foreignKey, pgTable, primaryKey, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, date, foreignKey, pgTable, primaryKey, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { createdAt, id, oneOf, timestamptz } from './columns.js';
 import { users } from './users.js';
 
@@ -22,6 +22,8 @@ export const consentDocuments = pgTable(
     consentType: varchar({ length: 32, enum: CONSENT_TYPES }).notNull(),
     version: varchar({ length: 32 }).notNull(),
     title: varchar({ length: 60 }).notNull(),
+    /** 앱에서 보여 줄 전문. 어떤 글에 동의했는지 남도록 버전마다 저장하고, 넣은 뒤에는 고치지 않습니다. */
+    content: text(),
     url: varchar({ length: 500 }),
     required: boolean().notNull(),
     effectiveFrom: date().notNull(),

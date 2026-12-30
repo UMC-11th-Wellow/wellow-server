@@ -32,6 +32,14 @@ describe('지금 쓰는 동의 문서', () => {
     expect(documents.map((document) => document.required)).toEqual([true, true, true, false, false, false, false]);
   });
 
+  it('이용약관과 개인정보처리방침은 앱에서 보여 줄 전문이 함께 나온다', async () => {
+    const documents = await legal.currentDocuments(NOW);
+    const contentOf = (type: string) => documents.find((document) => document.consentType === type)?.content;
+    expect(contentOf('terms')).toMatch(/^## 서비스 이용\n\n웰로우는 /);
+    expect(contentOf('privacy')).toMatch(/^## 어떤 정보를 이용하나요\?\n\n로그인 정보는 /);
+    expect(contentOf('age_19_plus')).toBeNull();
+  });
+
   describe('한 항목에 버전이 여럿이면', () => {
     beforeEach(() => db.delete(consentDocuments).where(eq(consentDocuments.consentType, 'terms')));
 

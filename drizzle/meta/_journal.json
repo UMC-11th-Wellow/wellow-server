@@ -15,6 +15,13 @@
       "when": 1798536425441,
       "tag": "0001_consent_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798615772973,
+      "tag": "0002_consent_document_content",
+      "breakpoints": true
     }
   ]
 }
