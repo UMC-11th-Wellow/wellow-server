@@ -1,5 +1,8 @@
+import { glob } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { ConflictException, HttpException, Logger } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
+import { ERRORS } from './error-codes.js';
 import { AppError, ErrorFilter, errorSummary } from './errors.js';
 
 function handle(exception: unknown, headersSent = false) {
@@ -18,6 +21,17 @@ function handle(exception: unknown, headersSent = false) {
   new ErrorFilter().catch(exception, { switchToHttp: () => http } as unknown as ArgumentsHost);
   return { ...sent, response };
 }
+
+describe('ERRORS', () => {
+  it('모든 `*.errors.ts`의 오류가 빠짐없이, 같은 코드 없이 합쳐진다', async () => {
+    const codes: string[] = [];
+    for await (const file of glob('src/**/*.errors.ts')) {
+      const groups = (await import(pathToFileURL(file).href)) as Record<string, object>;
+      codes.push(...Object.values(groups).flatMap((group) => Object.keys(group)));
+    }
+    expect(codes.toSorted()).toEqual(Object.keys(ERRORS).toSorted());
+  });
+});
 
 describe('errorSummary', () => {
   class TimeoutError extends Error {}

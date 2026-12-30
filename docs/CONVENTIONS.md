@@ -32,6 +32,7 @@ src/routines/
   routines.controller.ts    요청을 받고 응답을 줍니다. 규칙과 쿼리는 넣지 않습니다.
   routines.service.ts       규칙과 쿼리
   routines.schema.ts        요청·응답 zod 스키마
+  routines.errors.ts        이 기능의 오류 코드와 문구
   routines.service.spec.ts  테스트
 ```
 
@@ -120,9 +121,11 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 { "isSuccess": false, "code": "NOT_FOUND", "message": "찾을 수 없어요.", "result": null }
 ```
 
-- 오류의 상태, `code`, `message`는 모두 `src/common/error-codes.ts` 한 파일에 정의합니다. 던지는 곳에서 직접 적지 않습니다.
+- 오류의 상태, `code`, `message`는 `*.errors.ts`에 정의합니다. 여러 기능이 쓰면 `src/common/common.errors.ts`, 한 기능의 것이면 그 폴더(`src/auth/auth.errors.ts`)입니다. 던지는 곳에서 직접 적지 않습니다.
+- 새 `*.errors.ts`를 만들면 `src/common/error-codes.ts`에서 합칩니다. 빠뜨리거나 같은 `code`를 두 번 정의하면 테스트가 실패합니다. **(자동)**
+- 성공의 `code`는 `OK` 하나입니다. 성공 안에서 갈리는 경우는 `result`의 값으로 알립니다.
 - 앱에 알려야 하는 실패는 정의한 이름으로 던집니다: `throw new AppError('NOT_FOUND')`. 없는 이름을 쓰면 타입 검사에서 걸립니다. **(자동)**
-- 새 오류가 필요하면 그 파일에 한 줄을 더합니다: `ROUTINE_LIMIT_REACHED: { status: 409, message: '루틴은 10개까지 만들 수 있어요.' }`
+- 새 오류가 필요하면 맞는 파일에 한 줄을 더합니다: `ROUTINE_LIMIT_REACHED: { status: 409, message: '루틴은 10개까지 만들 수 있어요.' }`
 - 앱이 더 알아야 할 내용은 두 번째 값으로 넘기면 `result`에 들어갑니다. 그 모양은 `resultExample`에 적어 `/docs`에 나오게 합니다. 요청이 스키마와 다르면(`VALIDATION_ERROR`) 틀린 위치가 들어갑니다.
 - HTTP 상태 코드도 그대로 씁니다. 실패를 200으로 보내지 않습니다.
 - 컨트롤러에서 오류 응답을 직접 만들지 않습니다. 던지면 공통 필터가 형식을 맞추고 로그를 남깁니다.
