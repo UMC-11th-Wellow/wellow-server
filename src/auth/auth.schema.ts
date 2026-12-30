@@ -4,7 +4,11 @@ import { UserProfileSchema } from '../me/profile.schema.js';
 const token = z.string().min(1).max(8192);
 const common = {
   deviceId: z.string().min(1).max(128).optional().describe('이 기기의 푸시 토큰은 끄지 않고 둡니다.'),
-  suggestedName: z.string().max(100).optional().describe('소셜 계정 이름. 10자까지만 돌려줍니다.'),
+  suggestedName: z
+    .string()
+    .max(100)
+    .optional()
+    .describe('소셜 계정 이름. Kakao와 Apple은 앱이 받아서 보냅니다. 10자까지만 돌려줍니다.'),
 };
 
 export const SocialLoginSchema = z.discriminatedUnion('provider', [
@@ -69,7 +73,11 @@ export const LoginResultSchema = TokenPairSchema.extend({
   suggestedCallName: z
     .string()
     .nullable()
-    .meta({ description: '필수 동의 전에만 줍니다. 서버에는 저장하지 않습니다.', example: '웰리' }),
+    .meta({
+      description:
+        '이름을 정하기 전, 온보딩을 마치기 전에만 줍니다. 서버에는 저장하지 않으므로, 이름 입력을 건너뛰면 앱이 이 값을 `callName`으로 저장합니다.',
+      example: '웰리',
+    }),
   user: UserProfileSchema.describe('로그인한 사용자'),
 });
 
