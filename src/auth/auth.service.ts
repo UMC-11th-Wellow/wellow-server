@@ -29,6 +29,7 @@ export class AuthService {
     const consents = await this.consents.validTypes(userId, now);
     const user = await this.profiles.get(userId, consents);
     const requiresConsents = missingRequired(consents).length > 0;
+    const needsCallName = user.callName === null && user.onboardingCompletedAt === null;
 
     // 로그인은 마지막에 바꿉니다. 실패하면 푸시도 되돌려, 이전 기기가 로그인된 채 알림만 못 받는 일이 없게 합니다.
     const tokens = await this.db.transaction(async (tx) => {
@@ -39,7 +40,7 @@ export class AuthService {
       ...tokens,
       isNewUser,
       requiresConsents,
-      suggestedCallName: requiresConsents ? toCallName(login.suggestedName ?? account.name) : null,
+      suggestedCallName: needsCallName ? toCallName(login.suggestedName ?? account.name) : null,
       user,
     };
   }

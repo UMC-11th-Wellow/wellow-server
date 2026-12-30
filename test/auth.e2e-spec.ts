@@ -77,11 +77,15 @@ describe('소셜 로그인', () => {
     expect(body.result.user.id).not.toBe(kakao.user.id);
   });
 
-  it('이름은 필수 동의 전에만 돌려주고 저장하지 않는다', async () => {
+  it('소셜 이름은 저장하지 않고 10자까지만 돌려준다', async () => {
     const { user, suggestedCallName } = await login('name', { suggestedName: '웰로우를사랑하는사람들' });
     expect(suggestedCallName).toBe('웰로우를사랑하는사람');
     expect(user.callName).toBeNull();
+    expect((await login('name')).suggestedCallName).toBeNull();
+  });
 
+  it('필수 동의를 마친 뒤에도 이름을 정하거나 온보딩을 마칠 때까지 소셜 이름을 돌려준다', async () => {
+    const { user } = await login('name-until');
     const documents = await db.select().from(schema.consentDocuments).where(eq(schema.consentDocuments.required, true));
     await db.insert(schema.userConsents).values(
       documents.map(({ consentType, version }) => ({
@@ -91,10 +95,16 @@ describe('소셜 로그인', () => {
         granted: true,
       })),
     );
-    expect(await login('name', { suggestedName: '웰리' })).toMatchObject({
+    const loginAfter = async (values: { callName: string | null; onboardingCompletedAt: Date | null }) => {
+      await db.update(schema.users).set(values).where(eq(schema.users.id, user.id));
+      return login('name-until', { suggestedName: '웰리' });
+    };
+    expect(await loginAfter({ callName: null, onboardingCompletedAt: null })).toMatchObject({
       requiresConsents: false,
-      suggestedCallName: null,
+      suggestedCallName: '웰리',
     });
+    expect((await loginAfter({ callName: '조이', onboardingCompletedAt: null })).suggestedCallName).toBeNull();
+    expect((await loginAfter({ callName: null, onboardingCompletedAt: new Date() })).suggestedCallName).toBeNull();
   });
 
   it('로그인한 토큰으로 내 요청임을 확인한다', async () => {
