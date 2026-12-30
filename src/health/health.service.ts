@@ -1,5 +1,6 @@
-import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import { AppError } from '../common/errors.js';
 import { DB } from '../db/db.module.js';
 import type { Db } from '../db/db.module.js';
 
@@ -12,7 +13,7 @@ export class HealthService {
     try {
       await this.db.execute(sql`select 1`);
     } catch (cause) {
-      throw new ServiceUnavailableException(undefined, { cause });
+      throw new AppError('SERVICE_UNAVAILABLE', null, { cause });
     }
   }
 }

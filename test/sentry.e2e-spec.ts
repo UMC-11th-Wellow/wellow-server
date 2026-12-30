@@ -1,4 +1,4 @@
-import { Controller, Get, Logger, Param, Post, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Logger, Param, Post } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { captureException, close, createTransport, flush, getClient } from '@sentry/node';
@@ -7,6 +7,9 @@ import request from 'supertest';
 import { setupApp } from '../src/app.setup.js';
 import { AppError } from '../src/common/errors.js';
 import { startSentry } from '../src/common/sentry.js';
+import { DB } from '../src/db/db.module.js';
+import { HealthController } from '../src/health/health.controller.js';
+import { HealthService } from '../src/health/health.service.js';
 
 const DSN = 'http://key@localhost/1';
 
@@ -24,7 +27,12 @@ class FailController {
 
   @Get('known/:kind')
   known(@Param('kind') kind: string) {
-    throw kind === 'app' ? new AppError('CONFLICT') : new ServiceUnavailableException();
+    throw new AppError(kind === 'conflict' ? 'CONFLICT' : 'MAINTENANCE');
+  }
+
+  @Get('outage')
+  outage() {
+    throw new AppError('SERVICE_UNAVAILABLE');
   }
 }
 
@@ -50,7 +58,11 @@ describe('Sentry로 보내는 오류', () => {
           return Promise.resolve({ statusCode: 200 });
         }),
     });
-    const module = await Test.createTestingModule({ controllers: [FailController] }).compile();
+    const cause = Object.assign(new Error('connect ECONNREFUSED secret'), { code: 'ECONNREFUSED' });
+    const module = await Test.createTestingModule({
+      controllers: [FailController, HealthController],
+      providers: [HealthService, { provide: DB, useValue: { execute: () => Promise.reject(cause) } }],
+    }).compile();
     app = module.createNestApplication<NestExpressApplication>();
     setupApp(app, { devTools: false });
     await app.init();
@@ -107,7 +119,22 @@ describe('Sentry로 보내는 오류', () => {
     });
   });
 
-  it.each(['/v1/nope', '/v1/fail/known/app', '/v1/fail/known/503'])(
+  it.each([
+    ['/v1/fail/outage', 'AppError SERVICE_UNAVAILABLE status=503'],
+    ['/v1/health', 'AppError ECONNREFUSED status=503'],
+  ])('외부 서비스나 DB·Redis 장애로 던진 503은 보내고, 원인의 메시지는 담기지 않는다: %s', async (path, value) => {
+    const { headers } = await request(app.getHttpServer()).get(path).expect(503);
+    await flush();
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toContain('secret');
+    expect(JSON.parse(sent[0].split('\n')[2])).toMatchObject({
+      tags: { requestId: headers['x-request-id'] },
+      exception: { values: [{ value }] },
+    });
+  });
+
+  it.each(['/v1/nope', '/v1/fail/known/conflict', '/v1/fail/known/maintenance'])(
     '이미 아는 오류는 보내지 않는다: %s',
     async (path) => {
       await request(app.getHttpServer()).get(path);
