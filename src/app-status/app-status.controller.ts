@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiWithoutDb } from '../common/api-docs.js';
 import { AllowDuringMaintenance } from '../common/maintenance.js';
 import { LimitPerIp } from '../common/rate-limit.js';
 import { successOf } from '../common/response.js';
@@ -15,6 +16,7 @@ export class AppStatusController {
   @Get()
   @AllowDuringMaintenance()
   @LimitPerIp(60)
+  @ApiWithoutDb()
   @ApiOperation({
     summary: '점검 중인지, 업데이트가 필요한지, 고객지원 연락처 조회 (F9-S, F9-U, F7-10c)',
     description: '앱을 켤 때 가장 먼저 부릅니다. 로그인하지 않아도 되고 점검 중에도 답합니다.',
