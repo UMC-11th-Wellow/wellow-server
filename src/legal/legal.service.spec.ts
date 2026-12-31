@@ -71,5 +71,12 @@ describe('지금 쓰는 동의 문서', () => {
       expect(await termsVersion()).toBe('v2');
       expect(await termsVersion(new Date('2027-04-01T00:00:00Z'))).toBe('v3');
     });
+
+    it('모두 끝났으면 시행일이 더 늦더라도 먼저 끝낸 버전으로 되돌아가지 않는다', async () => {
+      await add('v1', '2027-01-01', NOW);
+      await add('v2', '2027-02-01', new Date('2027-02-10T00:00:00Z'));
+      expect(await termsVersion(new Date(NOW.getTime() - 1))).toBe('v1');
+      expect(await termsVersion()).toBe('v1');
+    });
   });
 });

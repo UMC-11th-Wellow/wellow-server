@@ -11,7 +11,7 @@ export class LegalService {
 
   /**
    * 항목마다 지금 쓰는 버전 하나씩. 시행일이 지났고 끝나지 않은 것 중 시행일이 가장 늦은 문서입니다.
-   * 모두 끝났으면 다음 버전이 시행될 때까지 마지막 문서를 계속 씁니다. 필수 문서가 비면 아무도 동의할 수 없어 앱이 막힙니다.
+   * 모두 끝났으면 다음 버전이 시행될 때까지 가장 나중에 끝난 문서를 계속 씁니다. 필수 문서가 비면 아무도 동의할 수 없어 앱이 막힙니다.
    */
   async currentDocuments(now: Date, db: Pick<Db, 'selectDistinctOn'> = this.db): Promise<LegalDocument[]> {
     const { consentType, version, title, required, content, url, effectiveFrom } = consentDocuments;
@@ -19,7 +19,7 @@ export class LegalService {
       .selectDistinctOn([consentType], { consentType, version, title, required, content, url, effectiveFrom })
       .from(consentDocuments)
       .where(hasStarted(now))
-      .orderBy(consentType, sql`${isNotRetired(now)} desc`, desc(effectiveFrom), desc(version));
+      .orderBy(consentType, sql`${isNotRetired(now)} desc`, desc(endedAt(now)), desc(effectiveFrom), desc(version));
     // 화면에 보여 줄 순서(필수 먼저)는 CONSENT_TYPES에 적은 순서입니다.
     return rows.sort((a, b) => CONSENT_TYPES.indexOf(a.consentType) - CONSENT_TYPES.indexOf(b.consentType));
   }
@@ -27,6 +27,10 @@ export class LegalService {
 
 /** 시행일이 지난 문서 */
 const hasStarted = (now: Date) => lte(consentDocuments.effectiveFrom, koreanDate(now));
+
+/** 이미 끝난 문서의 끝난 시각. 끝날 예정이기만 하면 아직 쓰는 문서라 비워 둡니다. */
+const endedAt = (now: Date) =>
+  sql`case when ${lte(consentDocuments.retiredAt, now)} then ${consentDocuments.retiredAt} end`;
 
 /** 아직 끝나지 않은 문서 */
 const isNotRetired = (now: Date) => or(isNull(consentDocuments.retiredAt), gt(consentDocuments.retiredAt, now));
