@@ -35,6 +35,7 @@ const DESCRIPTION = `
 
 const TAGS = {
   Auth: '로그인과 토큰 재발급',
+  Me: '내 정보와 동의',
   System: '앱 상태, 약관 문서, 서버 확인',
 };
 
