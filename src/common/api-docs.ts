@@ -109,11 +109,15 @@ function keepTokens(response: { ok: boolean; url: string; text?: string }) {
   return response;
 }
 
-/** 재발급 예시를 그대로 보내면 마지막으로 받은 리프레시 토큰을 넣습니다. 직접 넣은 토큰(JWT에는 점이 있음)은 바꾸지 않습니다. */
-function fillRefreshToken(request: { url: string; body?: unknown }) {
+/** 재발급 예시(`RefreshSchema`)를 그대로 보내면 마지막으로 받은 리프레시 토큰을 넣습니다. 직접 고친 요청은 바꾸지 않습니다. */
+export function fillRefreshToken(request: { url: string; body?: unknown }) {
   const { localStorage } = globalThis as unknown as { localStorage: { getItem: (key: string) => string | null } };
   const refreshToken = localStorage.getItem('refreshToken');
-  if (refreshToken && request.url.endsWith('/v1/auth/refresh') && !String(request.body).includes('.')) {
+  if (
+    refreshToken &&
+    request.url.endsWith('/v1/auth/refresh') &&
+    String(request.body).includes('"로그인 응답의 refreshToken"')
+  ) {
     request.body = JSON.stringify({ refreshToken });
   }
   return request;

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv as readDotenv } from 'node:util';
 import { dbCredentials, parseEnv } from './env.js';
 
 const DB = { DB_HOST: 'localhost', DB_NAME: 'wellow', DB_USER: 'wellow', DB_PASSWORD: 'change-me' };
@@ -32,6 +34,11 @@ describe('parseEnv', () => {
 
   it('JWT_SECRET이 짧으면 시작하지 않는다', () => {
     expect(() => parseEnv({ ...REQUIRED, JWT_SECRET: 'short' })).toThrow('JWT_SECRET');
+  });
+
+  it('배포용 예시를 그대로 쓰면 JWT_SECRET이 비어 있어 시작하지 않는다', () => {
+    const example = readDotenv(readFileSync('deploy/.env.example', 'utf8'));
+    expect(() => parseEnv({ ...REQUIRED, ...example })).toThrow('환경 변수를 확인해 주세요: JWT_SECRET (');
   });
 
   it('DB_SSL을 켜면 서버와 마이그레이션이 암호화해서 연결한다', () => {

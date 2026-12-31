@@ -10,7 +10,7 @@ import type { TokenPair } from './auth.schema.js';
 
 const ISSUER = 'wellow-server';
 const ACCESS = { audience: 'wellow-access', seconds: 60 * 60 };
-const REFRESH = { audience: 'wellow-refresh', seconds: 90 * 24 * 60 * 60 };
+const REFRESH = { audience: 'wellow-refresh', seconds: 30 * 24 * 60 * 60 };
 
 /** 앱이 재발급을 겹쳐 보냈을 수 있는 시간. 이 안에 다시 온 토큰은 거절만 하고 로그인은 끊지 않습니다. */
 const REUSE_GRACE_SECONDS = 60;
@@ -68,7 +68,7 @@ export class LoginSessionService {
     return login;
   }
 
-  /** 두 토큰을 모두 새로 주고, 이전 리프레시 토큰은 바로 못 쓰게 합니다. 만료는 다시 90일이 됩니다. */
+  /** 두 토큰을 모두 새로 주고, 이전 리프레시 토큰은 바로 못 쓰게 합니다. 만료는 다시 30일이 됩니다. */
   async refresh(login: Login, refreshToken: string, now: Date): Promise<TokenPair> {
     const tokens = await this.sign(login, now);
     const expected = valueOf(login, refreshToken);
