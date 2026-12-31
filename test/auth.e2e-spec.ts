@@ -178,6 +178,85 @@ describe('소셜 로그인', () => {
     expect((await post({ provider: 'kakao', accessToken: 'deleting' }).expect(403)).body.code).toBe('ACCOUNT_DELETING');
   });
 
+  describe('토큰 재발급', () => {
+    const refresh = (refreshToken: string) =>
+      request(app.getHttpServer()).post('/v1/auth/refresh').send({ refreshToken });
+    const codeOf = async (refreshToken: string) => (await refresh(refreshToken).expect(401)).body.code;
+
+    it('두 토큰을 새로 주고 이전 리프레시 토큰은 못 쓰게 한다', async () => {
+      const old = await login('refresh');
+      const { body } = await refresh(old.refreshToken).expect(200);
+      expect(body.code).toBe('AUTH_REFRESH_SUCCESS');
+      expect(Object.keys(body.result).sort()).toEqual(['accessToken', 'refreshToken']);
+      await whoAmI(body.result.accessToken).expect(200);
+      expect(await codeOf(old.refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      // 이미 바꾼 토큰을 다시 보내도 지금 로그인은 그대로입니다.
+      await refresh(body.result.refreshToken).expect(200);
+    });
+
+    it('바꾼 지 1분이 지난 토큰이 다시 오면, 그 뒤에 또 재발급받았어도 액세스 토큰까지 바로 끊는다', async () => {
+      const start = new Date('2027-01-04T00:00:00Z').getTime();
+      vi.useFakeTimers({ toFake: ['Date'], now: start });
+      const next = async (token: string) => (await refresh(token).expect(200)).body.result.refreshToken as string;
+      const first = (await login('refresh-reuse')).refreshToken as string;
+      const second = await next(first);
+      vi.setSystemTime(start + 50_000);
+      const third = await next(second);
+      // 1분 안에 다시 온 토큰은 앱이 겹쳐 보낸 것일 수 있어 거절만 합니다.
+      expect(await codeOf(first)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      const fourth = (await refresh(third).expect(200)).body.result;
+      await whoAmI(fourth.accessToken).expect(200);
+
+      vi.setSystemTime(start + 61_000);
+      expect(await codeOf(first)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      expect(await codeOf(fourth.refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      await whoAmI(fourth.accessToken).expect(401);
+    });
+
+    it('재발급받으면 그때부터 다시 30일 동안 쓸 수 있다', async () => {
+      const day = 24 * 60 * 60 * 1000;
+      const start = new Date('2027-01-05T00:00:00Z').getTime();
+      vi.useFakeTimers({ toFake: ['Date'], now: start });
+      const { refreshToken } = await login('refresh-extend');
+      vi.setSystemTime(start + 20 * day);
+      const { body } = await refresh(refreshToken).expect(200);
+      vi.setSystemTime(start + 40 * day);
+      await refresh(body.result.refreshToken).expect(200);
+    });
+
+    it('같은 토큰으로 동시에 요청하면 하나만 성공한다', async () => {
+      const { refreshToken } = await login('refresh-race');
+      const responses = await Promise.all([1, 2, 3].map(() => refresh(refreshToken)));
+      expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
+    });
+
+    it('다른 기기에서 로그인했으면 그렇게 알려 준다', async () => {
+      const old = await login('refresh-elsewhere');
+      await login('refresh-elsewhere');
+      expect(await codeOf(old.refreshToken)).toBe('AUTH_LOGGED_IN_ELSEWHERE');
+    });
+
+    it('탈퇴 처리 중이면 403을, 이미 지워진 계정이면 401을 준다', async () => {
+      const { refreshToken, user } = await login('refresh-deleting');
+      const mine = eq(schema.users.id, user.id);
+      await db.update(schema.users).set({ status: 'deleting', deletionRequestedAt: new Date() }).where(mine);
+      expect((await refresh(refreshToken).expect(403)).body.code).toBe('ACCOUNT_DELETING');
+      await db.delete(schema.users).where(mine);
+      expect(await codeOf(refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+    });
+
+    it('액세스 토큰, 틀린 토큰, 로그아웃한 토큰, 30일이 지난 토큰은 거절한다', async () => {
+      const { accessToken, refreshToken, user } = await login('refresh-bad');
+      expect(await codeOf(accessToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      expect(await codeOf('x')).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 31 * 24 * 60 * 60 * 1000 });
+      expect(await codeOf(refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      vi.useRealTimers();
+      await redis.del(`refreshToken:${user.id}`);
+      expect(await codeOf(refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+    });
+  });
+
   it('Redis에는 토큰 원문을 두지 않고, 로그에도 토큰을 남기지 않는다', async () => {
     const { user, accessToken, refreshToken } = await login('secret-token');
     const saved = String(await redis.get(`refreshToken:${user.id}`));
@@ -192,6 +271,13 @@ describe('소셜 로그인', () => {
     const get = vi.spyOn(redis, 'get').mockRejectedValue(new Error('down'));
     await whoAmI(accessToken).expect(503);
     get.mockRestore();
+  });
+
+  it('재발급은 같은 IP에서 1분에 60번까지만 받는다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-02T00:00:00Z') });
+    const attempt = () => request(app.getHttpServer()).post('/v1/auth/refresh').send({ refreshToken: 'x' });
+    for (let i = 0; i < 60; i++) await attempt().expect(401);
+    await attempt().expect(429);
   });
 
   it('제공자마다 필요한 값이 없으면 400을 준다', async () => {

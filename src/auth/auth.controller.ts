@@ -4,8 +4,8 @@ import { ApiErrors, ApiRequestExamples } from '../common/api-docs.js';
 import { LimitPerIp } from '../common/rate-limit.js';
 import { ApiSuccess } from '../common/response.js';
 import { Public } from './auth.guard.js';
-import { LOGIN_EXAMPLES, LoginResultSchema, SocialLoginSchema } from './auth.schema.js';
-import type { LoginResult, SocialLogin } from './auth.schema.js';
+import { LOGIN_EXAMPLES, LoginResultSchema, RefreshSchema, SocialLoginSchema, TokenPairSchema } from './auth.schema.js';
+import type { LoginResult, Refresh, SocialLogin, TokenPair } from './auth.schema.js';
 import { AuthService } from './auth.service.js';
 
 @ApiTags('Auth')
@@ -30,5 +30,24 @@ export class AuthController {
   })
   login(@Body({ schema: SocialLoginSchema }) body: SocialLogin): Promise<LoginResult> {
     return this.auth.login(body, new Date());
+  }
+
+  @Post('refresh')
+  @Public()
+  @LimitPerIp(60)
+  @ApiOperation({
+    summary: '토큰 재발급',
+    description:
+      '두 토큰을 모두 새로 줍니다. 이전 리프레시 토큰은 바로 못 쓰고, 바꾼 지 1분이 지나 다시 보내면 지금 로그인까지 끊깁니다.',
+  })
+  @ApiSuccess('AUTH_REFRESH_SUCCESS', TokenPairSchema, '새 토큰')
+  @ApiErrors({
+    AUTH_INVALID_REFRESH_TOKEN:
+      '틀리거나 만료된 토큰, 이미 바꾼 토큰, 로그아웃하거나 탈퇴한 계정의 토큰. 앱은 로그인 화면으로 갑니다.',
+    AUTH_LOGGED_IN_ELSEWHERE: '다른 기기에서 로그인함. 앱은 로그인 화면으로 갑니다.',
+    ACCOUNT_DELETING: '탈퇴 처리 중인 계정',
+  })
+  refresh(@Body({ schema: RefreshSchema }) body: Refresh): Promise<TokenPair> {
+    return this.auth.refresh(body.refreshToken, new Date());
   }
 }
