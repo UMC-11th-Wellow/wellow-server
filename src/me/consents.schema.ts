@@ -12,28 +12,20 @@ export const ConsentSchema = z.object({
   grantedAt: z.iso.datetime().nullable().describe('지금 동의한 상태일 때만'),
   revokedAt: z.iso.datetime().nullable().describe('지금 철회한 상태일 때만'),
 });
-const EXAMPLE: Consent[] = [
-  {
-    consentType: 'terms',
-    required: true,
-    granted: true,
-    agreedVersion: '2026-12-29-draft',
+/** 필수 동의만 마친 사용자 */
+const EXAMPLE: Consent[] = CONSENT_TYPES.map((consentType) => {
+  const required = REQUIRED_CONSENT_TYPES.some((type) => type === consentType);
+  return {
+    consentType,
+    required,
+    granted: required,
+    agreedVersion: required ? '2026-12-29-draft' : null,
     currentVersion: '2026-12-29-draft',
     needsReconsent: false,
-    grantedAt: '2026-12-29T03:04:05.000Z',
+    grantedAt: required ? '2026-12-29T03:04:05.000Z' : null,
     revokedAt: null,
-  },
-  {
-    consentType: 'voice_processing',
-    required: false,
-    granted: false,
-    agreedVersion: null,
-    currentVersion: '2026-12-29-draft',
-    needsReconsent: false,
-    grantedAt: null,
-    revokedAt: null,
-  },
-];
+  };
+});
 export const ConsentsSchema = z.object({
   items: z.array(ConsentSchema).meta({ description: '동의 항목 7개', example: EXAMPLE }),
 });
