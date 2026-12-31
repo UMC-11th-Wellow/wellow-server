@@ -10,7 +10,7 @@ import type { TokenPair } from './auth.schema.js';
 
 const ISSUER = 'wellow-server';
 const ACCESS = { audience: 'wellow-access', seconds: 60 * 60 };
-const REFRESH = { audience: 'wellow-refresh', seconds: 90 * 24 * 60 * 60 };
+const REFRESH = { audience: 'wellow-refresh', seconds: 30 * 24 * 60 * 60 };
 
 /** 앱이 재발급을 겹쳐 보냈을 수 있는 시간. 이 안에 다시 온 토큰은 거절만 하고 로그인은 끊지 않습니다. */
 const REUSE_GRACE_SECONDS = 60;

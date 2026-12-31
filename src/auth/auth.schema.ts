@@ -62,7 +62,7 @@ export const TokenPairSchema = z.object({
     example: 'eyJhbGciOiJIUzI1NiJ9.access',
   }),
   refreshToken: z.string().meta({
-    description: '재발급에만 쓰는 JWT. 마지막 재발급부터 90일 동안 쓸 수 있습니다.',
+    description: '재발급에만 쓰는 JWT. 마지막 재발급부터 30일 동안 쓸 수 있습니다.',
     example: 'eyJhbGciOiJIUzI1NiJ9.refresh',
   }),
 });
