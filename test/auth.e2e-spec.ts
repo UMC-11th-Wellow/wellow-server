@@ -194,7 +194,7 @@ describe('소셜 로그인', () => {
       await refresh(body.result.refreshToken).expect(200);
     });
 
-    it('바꾼 지 1분이 지난 토큰이 다시 오면, 그 뒤에 또 재발급받았어도 로그인을 끊는다', async () => {
+    it('바꾼 지 1분이 지난 토큰이 다시 오면, 그 뒤에 또 재발급받았어도 액세스 토큰까지 바로 끊는다', async () => {
       const start = new Date('2027-01-04T00:00:00Z').getTime();
       vi.useFakeTimers({ toFake: ['Date'], now: start });
       const next = async (token: string) => (await refresh(token).expect(200)).body.result.refreshToken as string;
@@ -204,21 +204,23 @@ describe('소셜 로그인', () => {
       const third = await next(second);
       // 1분 안에 다시 온 토큰은 앱이 겹쳐 보낸 것일 수 있어 거절만 합니다.
       expect(await codeOf(first)).toBe('AUTH_INVALID_REFRESH_TOKEN');
-      const fourth = await next(third);
+      const fourth = (await refresh(third).expect(200)).body.result;
+      await whoAmI(fourth.accessToken).expect(200);
 
       vi.setSystemTime(start + 61_000);
       expect(await codeOf(first)).toBe('AUTH_INVALID_REFRESH_TOKEN');
-      expect(await codeOf(fourth)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      expect(await codeOf(fourth.refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
+      await whoAmI(fourth.accessToken).expect(401);
     });
 
-    it('재발급받으면 그때부터 다시 90일 동안 쓸 수 있다', async () => {
+    it('재발급받으면 그때부터 다시 30일 동안 쓸 수 있다', async () => {
       const day = 24 * 60 * 60 * 1000;
       const start = new Date('2027-01-05T00:00:00Z').getTime();
       vi.useFakeTimers({ toFake: ['Date'], now: start });
       const { refreshToken } = await login('refresh-extend');
-      vi.setSystemTime(start + 80 * day);
+      vi.setSystemTime(start + 20 * day);
       const { body } = await refresh(refreshToken).expect(200);
-      vi.setSystemTime(start + 160 * day);
+      vi.setSystemTime(start + 40 * day);
       await refresh(body.result.refreshToken).expect(200);
     });
 
@@ -243,11 +245,11 @@ describe('소셜 로그인', () => {
       expect(await codeOf(refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
     });
 
-    it('액세스 토큰, 틀린 토큰, 로그아웃한 토큰, 90일이 지난 토큰은 거절한다', async () => {
+    it('액세스 토큰, 틀린 토큰, 로그아웃한 토큰, 30일이 지난 토큰은 거절한다', async () => {
       const { accessToken, refreshToken, user } = await login('refresh-bad');
       expect(await codeOf(accessToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
       expect(await codeOf('x')).toBe('AUTH_INVALID_REFRESH_TOKEN');
-      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 91 * 24 * 60 * 60 * 1000 });
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 31 * 24 * 60 * 60 * 1000 });
       expect(await codeOf(refreshToken)).toBe('AUTH_INVALID_REFRESH_TOKEN');
       vi.useRealTimers();
       await redis.del(`refreshToken:${user.id}`);

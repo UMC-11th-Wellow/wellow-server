@@ -68,7 +68,7 @@ export class LoginSessionService {
     return login;
   }
 
-  /** 두 토큰을 모두 새로 주고, 이전 리프레시 토큰은 바로 못 쓰게 합니다. 만료는 다시 90일이 됩니다. */
+  /** 두 토큰을 모두 새로 주고, 이전 리프레시 토큰은 바로 못 쓰게 합니다. 만료는 다시 30일이 됩니다. */
   async refresh(login: Login, refreshToken: string, now: Date): Promise<TokenPair> {
     const tokens = await this.sign(login, now);
     const expected = valueOf(login, refreshToken);
