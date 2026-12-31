@@ -125,7 +125,7 @@ export class ConsentsService {
   }
 }
 
-/** 화면에 보여 준 문서가 지금도 쓸 수 있는 버전인지 봅니다. 끝나지 않은 이전 버전도 받습니다. */
+/** 화면에 보여 준 문서가 지금도 쓸 수 있는 버전인지 봅니다. 지금 버전과, 끝나지 않은 이전 버전을 받습니다. */
 async function assertInEffect(
   tx: Transaction,
   consentType: ConsentType,
@@ -133,6 +133,7 @@ async function assertInEffect(
   currentVersion: string | undefined,
   now: Date,
 ): Promise<void> {
+  if (version === currentVersion) return;
   const [document] = await tx
     .select({ version: consentDocuments.version })
     .from(consentDocuments)

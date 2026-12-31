@@ -219,6 +219,21 @@ describe('동의', () => {
       }
     });
 
+    it('이전 약관을 끝냈는데 다음 약관이 시행되기 전이어도, 이전 약관에 동의하고 앱을 쓸 수 있다', async () => {
+      const [user, joined] = [await join(), await join()];
+      await put(joined, REQUIRED).expect(200);
+      const draft = and(eq(consentDocuments.consentType, 'terms'), eq(consentDocuments.version, DRAFT));
+      await db.update(consentDocuments).set({ retiredAt: new Date() }).where(draft);
+      try {
+        await put(user, REQUIRED).expect(200);
+        for (const { headers } of [user, joined]) {
+          await request(app.getHttpServer()).get('/v1/anything').set(headers).expect(200);
+        }
+      } finally {
+        await db.update(consentDocuments).set({ retiredAt: null }).where(draft);
+      }
+    });
+
     it('체험이나 플러스면 캘린더 읽기에 동의할 수 있다', async () => {
       for (const plan of ['trial', 'plus'] as const) {
         const user = await join();
