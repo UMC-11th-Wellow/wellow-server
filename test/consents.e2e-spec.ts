@@ -166,6 +166,37 @@ describe('동의', () => {
     const revoke = (consentType: ConsentType) => ({ consentType, granted: false });
     const REQUIRED = [agree('terms'), agree('privacy'), agree('age_19_plus')];
     const recordsOf = (user: User) => db.select().from(userConsents).where(eq(userConsents.userId, user.id));
+    /** 기억 하나와 대화 글 한 줄 */
+    const addMemoryAndTranscript = async (userId: string) => {
+      await db.insert(schema.memories).values({
+        userId,
+        layer: schema.MEMORY_LAYERS[0],
+        text: '산책을 좋아한다',
+        createdOn: '2027-01-01',
+        updatedOn: '2027-01-01',
+      });
+      const [call] = await db
+        .insert(schema.calls)
+        .values({
+          userId,
+          serviceDate: '2027-01-01',
+          planSnapshot: 'free',
+          toneEffective: 'friendly',
+          limitSec: 90,
+          agendaJson: {},
+        })
+        .returning({ id: schema.calls.id });
+      await db.insert(schema.callTranscripts).values({
+        callId: call.id,
+        userId,
+        seq: 1,
+        turnNo: 1,
+        speaker: 'user',
+        text: '산책했어',
+        atSec: '1.0',
+        expiresAt: new Date('2027-02-01'),
+      });
+    };
 
     it('필수 동의를 모두 마쳐야 다른 API를 쓸 수 있다', async () => {
       const user = await join();
@@ -283,36 +314,7 @@ describe('동의', () => {
 
     it('메모리 저장을 철회하면 내 기억과 대화 글만 지운다', async () => {
       const [user, other] = [await join(), await join()];
-      for (const { id: userId } of [user, other]) {
-        await db.insert(schema.memories).values({
-          userId,
-          layer: schema.MEMORY_LAYERS[0],
-          text: '산책을 좋아한다',
-          createdOn: '2027-01-01',
-          updatedOn: '2027-01-01',
-        });
-        const [call] = await db
-          .insert(schema.calls)
-          .values({
-            userId,
-            serviceDate: '2027-01-01',
-            planSnapshot: 'free',
-            toneEffective: 'friendly',
-            limitSec: 90,
-            agendaJson: {},
-          })
-          .returning({ id: schema.calls.id });
-        await db.insert(schema.callTranscripts).values({
-          callId: call.id,
-          userId,
-          seq: 1,
-          turnNo: 1,
-          speaker: 'user',
-          text: '산책했어',
-          atSec: '1.0',
-          expiresAt: new Date('2027-02-01'),
-        });
-      }
+      for (const { id } of [user, other]) await addMemoryAndTranscript(id);
       const agreed = await put(user, [agree('memory_storage')]).expect(200);
       expect(agreed.body.result.purgedDataScopes).toEqual([]);
       const revoked = await put(user, [revoke('memory_storage')]).expect(200);
@@ -320,6 +322,16 @@ describe('동의', () => {
       for (const table of [schema.memories, schema.callTranscripts]) {
         const left = await db.select({ userId: table.userId }).from(table);
         expect(left).toEqual([{ userId: other.id }]);
+      }
+    });
+
+    it('철회와 함께 보낸 다른 항목을 받을 수 없으면 기억과 대화 글을 지우지 않는다', async () => {
+      const user = await join();
+      await addMemoryAndTranscript(user.id);
+      await put(user, [revoke('memory_storage'), agree('calendar_read')]).expect(403);
+      expect(await recordsOf(user)).toEqual([]);
+      for (const table of [schema.memories, schema.callTranscripts]) {
+        expect(await db.select().from(table).where(eq(table.userId, user.id))).toHaveLength(1);
       }
     });
 

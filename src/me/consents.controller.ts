@@ -31,7 +31,7 @@ export class ConsentsController {
   @ApiOperation({
     summary: '동의 저장과 철회 (F1-03, F4-02a, F7-09a)',
     description:
-      '바꿀 항목만 보냅니다. 하나라도 받을 수 없으면 아무것도 저장하지 않습니다. `memory_storage`를 철회하면 기억과 대화 글을, `calendar_read`를 철회하면 바쁜 날 여부를 바로 지웁니다.',
+      '바꿀 항목만 보냅니다. 하나라도 받을 수 없으면 아무것도 저장하지 않습니다. `memory_storage`를 철회하면 기억과 대화 글을, `calendar_read`를 철회하면 바쁜 날 여부를 바로 지웁니다. 응답을 받지 못했으면 같은 요청을 다시 보내지 말고 `GET /v1/me/consents`로 지금 상태부터 확인하세요. 그 사이에 바꾼 선택을 덮어쓸 수 있습니다.',
   })
   @ApiRequestExamples(SAVE_EXAMPLES)
   @ApiSuccess('CONSENT_SAVE_SUCCESS', SavedConsentsSchema, '저장한 뒤의 모든 항목')
