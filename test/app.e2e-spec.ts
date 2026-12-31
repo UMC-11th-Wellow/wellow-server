@@ -5,6 +5,7 @@ import request from 'supertest';
 import { z } from 'zod';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
+import { Public } from '../src/auth/auth.guard.js';
 import { DB } from '../src/db/db.module.js';
 import { REDIS } from '../src/redis/redis.module.js';
 import { createTestRedis } from './redis.js';
@@ -14,11 +15,13 @@ const EchoSchema = z.strictObject({ name: z.string().min(1) });
 @Controller('echo')
 class EchoController {
   @Post()
+  @Public()
   echo(@Body({ schema: EchoSchema }) body: z.infer<typeof EchoSchema>) {
     return body;
   }
 
   @Delete()
+  @Public()
   remove(): void {}
 }
 

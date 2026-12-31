@@ -32,6 +32,8 @@ src/routines/
   routines.controller.ts    요청을 받고 응답을 줍니다. 규칙과 쿼리는 넣지 않습니다.
   routines.service.ts       규칙과 쿼리
   routines.schema.ts        요청·응답 zod 스키마
+  routines.success.ts       이 기능의 성공 코드와 문구
+  routines.errors.ts        이 기능의 오류 코드와 문구
   routines.service.spec.ts  테스트
 ```
 
@@ -88,7 +90,7 @@ src/routines/
 ```ts
 @Post()
 @ApiOperation({ summary: '루틴 만들기 (F3-02, F3-03)', description: '이름만 알아서는 모르는 규칙을 적습니다.' })
-@ApiCreatedResponse({ description: '만든 루틴', standardSchema: successOf(RoutineSchema) })
+@ApiSuccess('ROUTINE_CREATE_SUCCESS', RoutineSchema, '만든 루틴')
 @ApiErrors({ ROUTINE_LIMIT_REACHED: '이미 10개가 있음' })
 create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Routine> {
   return this.routines.create(body);
@@ -98,14 +100,16 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 성공과 실패는 필드가 같습니다. 성공이면 컨트롤러가 돌려준 값이 `result`에 담깁니다.
 
 ```json
-{ "isSuccess": true, "code": "OK", "message": "요청에 성공했어요.", "result": { "id": "..." } }
+{ "isSuccess": true, "code": "ROUTINE_CREATE_SUCCESS", "message": "루틴을 만들었어요.", "result": { "id": "..." } }
 ```
 
 - 값의 예시는 스키마에 적습니다: `z.string().meta({ description: '루틴 이름', example: '물 마시기' })`. 정해진 값(`z.enum`)과 날짜의 예시는 저절로 채워집니다. 설명은 모든 필드에 적습니다. **(자동)**
 - `summary` 끝에는 이 API를 쓰는 화면 번호(Figma V2 프레임 이름)를 적습니다. 화면이 없는 API에는 적지 않습니다.
 - `@ApiErrors`에는 그 API에서만 나는 오류를 언제 나는지와 함께 적습니다. 형식 오류, 속도 제한, 점검, 서버 오류처럼 공통인 것은 `src/common/api-docs.ts`가 넣습니다. DB도 Redis도 쓰지 않는 API에는 `@ApiWithoutDb()`를 붙여 연결 오류(503)를 뺍니다.
 - 태그는 하나만 붙이고, 새 태그는 `src/common/api-docs.ts`의 `TAGS`에 설명과 함께 더합니다. **(자동)**
-- 컨트롤러는 `result`에 들어갈 값만 돌려줍니다. 나머지는 `src/common/response.ts`가 붙입니다. 문서에 적는 스키마는 `successOf()`로 감쌉니다.
+- 컨트롤러는 `result`에 들어갈 값만 돌려줍니다. 나머지는 `@ApiSuccess`에 적은 코드대로 `src/common/response.ts`가 붙입니다. HTTP 상태도 이 코드가 정하므로 `@HttpCode`를 따로 적지 않습니다.
+- 성공의 상태, `code`, `message`는 `*.success.ts`에 정의합니다. 조회는 `src/common/common.success.ts`의 `OK`를 쓰고, 만들기·바꾸기·지우기는 그 폴더(`src/auth/auth.success.ts`)에 `<기능>_<동작>_SUCCESS`로 더합니다.
+- 앱은 성공인지를 `isSuccess`로 판단합니다. 성공 안에서 갈리는 경우는 코드를 늘리지 않고 `result`의 값으로 알립니다.
 - 돌려줄 내용이 없으면 `result`는 `null`입니다. 본문이 없는 204는 쓰지 않습니다.
 - `/docs`가 앱과의 약속입니다. API 문서를 따로 만들지 않습니다.
 - 이미 배포한 API에는 추가만 합니다. 필드를 지우거나 이름·의미를 바꿔야 하면 나눠서 배포합니다.
@@ -120,9 +124,10 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 { "isSuccess": false, "code": "NOT_FOUND", "message": "찾을 수 없어요.", "result": null }
 ```
 
-- 오류의 상태, `code`, `message`는 모두 `src/common/error-codes.ts` 한 파일에 정의합니다. 던지는 곳에서 직접 적지 않습니다.
+- 오류의 상태, `code`, `message`는 `*.errors.ts`에 정의합니다. 여러 기능이 쓰면 `src/common/common.errors.ts`, 한 기능의 것이면 그 폴더(`src/auth/auth.errors.ts`)입니다. 던지는 곳에서 직접 적지 않습니다.
+- 새 `*.errors.ts`를 만들면 `src/common/error-codes.ts`에서, 새 `*.success.ts`는 `src/common/success-codes.ts`에서 합칩니다. 빠뜨리거나 같은 `code`를 두 번 정의하면 테스트가 실패합니다. **(자동)**
 - 앱에 알려야 하는 실패는 정의한 이름으로 던집니다: `throw new AppError('NOT_FOUND')`. 없는 이름을 쓰면 타입 검사에서 걸립니다. **(자동)**
-- 새 오류가 필요하면 그 파일에 한 줄을 더합니다: `ROUTINE_LIMIT_REACHED: { status: 409, message: '루틴은 10개까지 만들 수 있어요.' }`
+- 새 오류가 필요하면 맞는 파일에 한 줄을 더합니다: `ROUTINE_LIMIT_REACHED: { status: 409, message: '루틴은 10개까지 만들 수 있어요.' }`
 - 앱이 더 알아야 할 내용은 두 번째 값으로 넘기면 `result`에 들어갑니다. 그 모양은 `resultExample`에 적어 `/docs`에 나오게 합니다. 요청이 스키마와 다르면(`VALIDATION_ERROR`) 틀린 위치가 들어갑니다.
 - HTTP 상태 코드도 그대로 씁니다. 실패를 200으로 보내지 않습니다.
 - 컨트롤러에서 오류 응답을 직접 만들지 않습니다. 던지면 공통 필터가 형식을 맞추고 로그를 남깁니다.
@@ -150,7 +155,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 ## 8. 시간
 
 - DB에는 `timestamptz`(UTC)로 저장하고 API에는 ISO 8601(`2026-12-23T03:04:05.000Z`)로 내보냅니다.
-- 웰로우의 하루는 사용자 시간대 **새벽 4시**에 바뀝니다. 새벽 2시의 체크인은 전날 기록입니다. 날짜 계산 함수는 한 곳에만 만들고 모두 그것을 씁니다.
+- 웰로우의 하루는 사용자 시간대 **새벽 4시**에 바뀝니다. 새벽 2시의 체크인은 전날 기록입니다. 날짜는 `src/common/service-date.ts`로만 계산합니다.
 - 시간에 따라 달라지는 함수는 현재 시각을 인자로 받습니다. 테스트에서 시간을 고정하기 위해서입니다.
 
 ## 9. 환경 변수와 외부 서비스
@@ -163,13 +168,14 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 ## 10. 로그와 보안
 
 - 로그는 Nest `Logger`로 남깁니다. `userId`, `requestId` 같은 식별자와 상태만 적고 대화 내용, 이메일, 토큰은 적지 않습니다.
-- 예상 못 한 오류와 서버가 꺼지는 오류만 Sentry로 갑니다(`src/common/sentry.ts`). 코드에서 일부러 던진 오류(`AppError`, 4xx)는 가지 않습니다. DB 연결이 끊기면 앱에는 503으로 답하지만, 알아채야 하는 장애라 Sentry로도 보냅니다. 다만 `/v1/health`는 503을 일부러 던지므로 Sentry로 가지 않습니다. 응답 헤더의 `X-Request-Id`를 `requestId` 태그로 검색하면 찾을 수 있습니다.
+- 예상 못 한 오류와 서버가 꺼지는 오류만 Sentry로 갑니다(`src/common/sentry.ts`). 코드에서 일부러 던진 오류(`AppError`, 4xx)는 가지 않습니다. 다만 `SERVICE_UNAVAILABLE`은 DB·Redis나 외부 서비스의 장애라 알아채야 하므로 Sentry로도 보냅니다. 원인 오류가 있으면 `{ cause }`로 함께 넘깁니다. 응답 헤더의 `X-Request-Id`를 `requestId` 태그로 검색하면 찾을 수 있습니다.
 - 환경 변수가 틀려 서버가 켜지지 못한 오류는 Sentry를 켜기 전에 나므로 Sentry로 가지 않습니다. 배포 로그에서 확인합니다.
 - 통화 후 처리처럼 요청 밖에서 도는 작업은 오류를 `catch`로 처리하면 Sentry로 가지 않습니다. 그 자리에서 `captureException(error, { tags: { callId } })`를 직접 부릅니다.
 - Sentry에는 오류 이름과 클래스 이름, DB 오류 코드, 외부 API의 응답 상태(숫자), 코드 위치, `requestId`·`callId` 같은 식별자 태그만 보냅니다. 항목을 더하려면 개인정보가 없는지 먼저 확인합니다.
 - 토큰을 검증할 때는 알고리즘, 발급자, 대상을 모두 확인합니다.
 - 로그인처럼 반복 시도를 막아야 하는 API에는 속도 제한을 둡니다: `@LimitPerIp(10)`(1분에 IP마다 10번).
 - 점검 중에는 모든 API가 503으로 막힙니다. 점검 중에도 답해야 하면 `@AllowDuringMaintenance()`를 붙입니다.
+- 모든 API는 로그인이 필요합니다(`src/auth/auth.guard.ts`). 로그인한 사용자는 `@CurrentUser() user: LoginUser`로 받습니다. 로그인 없이 쓰는 API에만 `@Public()`을 붙입니다.
 - 로그인 없이 쓸 수 있는 API를 만들면 이유를 PR에 적습니다.
 
 ## 11. 테스트

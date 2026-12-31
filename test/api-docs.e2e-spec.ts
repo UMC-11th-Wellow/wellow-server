@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { SocialLoginSchema } from '../src/auth/auth.schema.js';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
 import { DB } from '../src/db/db.module.js';
@@ -89,6 +90,15 @@ describe('API 문서', () => {
     }
   });
 
+  it('성공 응답에 API마다 정한 코드와 문구가 나온다', () => {
+    const successOf = (name: string) => responseOf(name, 200)?.content?.['application/json'].schema.properties;
+    expect(successOf('post /v1/auth/social')).toMatchObject({
+      code: { enum: ['AUTH_LOGIN_SUCCESS'] },
+      message: { example: '로그인했어요.' },
+    });
+    expect(successOf('get /v1/app/status')).toMatchObject({ code: { enum: ['OK'] } });
+  });
+
   it('요청과 응답의 모든 값에 예시가 있어 그대로 보내 볼 수 있다', () => {
     const missing = operations.flatMap(([name, { parameters = [], requestBody, responses }]) => {
       const bodies = [requestBody, ...Object.values(responses)] as (Content | undefined)[];
@@ -137,10 +147,30 @@ describe('API 문서', () => {
   });
 
   it('IP마다 정한 횟수까지만 받는다', () => {
-    const limits = { 'get /v1/app/status': 60, 'get /v1/legal/documents': 60 };
+    const limits = { 'post /v1/auth/social': 10, 'get /v1/app/status': 60, 'get /v1/legal/documents': 60 };
     for (const [name, limit] of Object.entries(limits)) {
       expect(responseOf(name, 429)?.description, name).toContain(`같은 IP에서 1분에 ${limit}번`);
     }
+  });
+
+  it('로그인 요청은 제공자마다 형식이 맞는 예시가 있다', () => {
+    const { requestBody } = operations.find(([name]) => name === 'post /v1/auth/social')?.[1] ?? {};
+    const { schema, examples } = (requestBody as Content).content?.['application/json'] ?? {};
+    expect(schema?.oneOf ?? schema?.anyOf).toHaveLength(3);
+    expect(Object.keys(examples ?? {}).sort()).toEqual(['apple', 'google', 'kakao']);
+    for (const { value } of Object.values(examples ?? {})) {
+      expect(SocialLoginSchema.safeParse(value).success).toBe(true);
+    }
+  });
+
+  it('로그인 없이 쓰는 API에만 자물쇠가 없다', () => {
+    const open = operations.filter(([, { security }]) => !security).map(([name]) => name);
+    expect(open.sort()).toEqual([
+      'get /v1/app/status',
+      'get /v1/health',
+      'get /v1/legal/documents',
+      'post /v1/auth/social',
+    ]);
   });
 
   it('점검 중에도 답하는 API에는 점검 오류가 나오지 않는다', () => {

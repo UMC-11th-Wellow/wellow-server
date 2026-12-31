@@ -1,35 +1,13 @@
+import { AUTH_ERRORS } from '../auth/auth.errors.js';
+import { COMMON_ERRORS } from './common.errors.js';
+
 /**
- * 모든 오류의 HTTP 상태, 코드, 문구. 오류는 여기에만 정의하고 `new AppError('NOT_FOUND')`처럼 이름으로 씁니다.
- * `resultExample`은 `result`에 들어가는 값의 예시이고 API 문서(`/docs`)에만 씁니다.
+ * 모든 오류의 HTTP 상태, 코드, 문구. `new AppError('NOT_FOUND')`처럼 이름으로 씁니다.
+ * 함께 쓰는 오류는 `common.errors.ts`에, 한 기능의 오류는 그 폴더의 `*.errors.ts`에 정의하고 여기서 합칩니다.
  * 앱은 코드로 분기하므로 배포한 코드는 바꾸지 않습니다. 문구는 사용자가 읽는 해요체로 쓰고 내부 정보를 넣지 않습니다.
  */
-export const ERRORS = {
-  /** 요청이 스키마와 다름. result에 틀린 위치가 들어갑니다. */
-  VALIDATION_ERROR: {
-    status: 400,
-    message: '입력한 값을 확인해 주세요.',
-    resultExample: [{ path: 'items.0.name', message: 'Too small: expected string to have >=1 characters' }],
-  },
-  UNAUTHORIZED: { status: 401, message: '로그인이 필요해요.' },
-  FORBIDDEN: { status: 403, message: '권한이 없어요.' },
-  NOT_FOUND: { status: 404, message: '찾을 수 없어요.' },
-  CONFLICT: { status: 409, message: '지금 상태에서는 할 수 없어요.' },
-  PAYLOAD_TOO_LARGE: { status: 413, message: '보낸 내용이 너무 커요.' },
-  RATE_LIMITED: { status: 429, message: '잠시 뒤에 다시 시도해 주세요.' },
-  /** 위에 없는 4xx */
-  REQUEST_FAILED: { status: 400, message: '요청을 처리할 수 없어요.' },
-  /** 예상 못 한 오류 */
-  INTERNAL_ERROR: { status: 500, message: '서버에 문제가 생겼어요.' },
-  /** 점검 중. 앱은 점검 화면(F9-S)을 띄웁니다. */
-  MAINTENANCE: { status: 503, message: '지금은 점검 중이에요. 잠시 뒤에 다시 와 주세요.' },
-  SERVICE_UNAVAILABLE: { status: 503, message: '지금은 이용할 수 없어요. 잠시 뒤에 다시 시도해 주세요.' },
-} as const satisfies Record<string, ErrorSpec>;
+export const ERRORS = { ...COMMON_ERRORS, ...AUTH_ERRORS } as const;
 
-export interface ErrorSpec {
-  status: number;
-  message: string;
-  resultExample?: unknown;
-}
 export type ErrorCode = keyof typeof ERRORS;
 
 /** Nest가 직접 던지는 오류(없는 경로, 깨진 JSON 등)에 붙일 코드 */

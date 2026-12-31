@@ -20,8 +20,10 @@ export class AppError extends HttpException {
   constructor(
     readonly code: ErrorCode,
     readonly result: unknown = null,
+    /** 로그에 원인의 종류를 남기고 싶을 때 `{ cause }`를 넘깁니다. 응답에는 나가지 않습니다. */
+    options?: { cause: unknown },
   ) {
-    super(ERRORS[code].message, ERRORS[code].status);
+    super(ERRORS[code].message, ERRORS[code].status, options);
   }
 }
 
@@ -52,8 +54,7 @@ export class ErrorFilter implements ExceptionFilter {
     const line = `${requestId} ${request.method} ${path} ${status} ${code}`;
     if (status >= 500) this.logger.error(`${line}\n${describeError(exception)}`);
     else this.logger.warn(line);
-    // 코드에서 일부러 던진 오류는 이미 아는 상황이라 Sentry에 보내지 않습니다. DB 연결 오류는 503이어도 보냅니다.
-    if (!(exception instanceof HttpException)) captureException(exception, { tags: { requestId } });
+    if (shouldReport(exception)) captureException(exception, { tags: { requestId } });
 
     // 이미 보내던 응답에는 오류를 덧붙일 수 없어, 앱이 완성된 응답으로 착각하지 않게 끊습니다.
     if (response.headersSent) {
@@ -62,6 +63,12 @@ export class ErrorFilter implements ExceptionFilter {
     }
     response.status(status).json({ isSuccess: false, code, message: ERRORS[code].message, result });
   }
+}
+
+/** 코드에서 일부러 던진 오류는 이미 아는 상황이라 Sentry에 보내지 않습니다. DB·Redis나 외부 서비스의 장애는 알아채야 해서 보냅니다. */
+function shouldReport(exception: unknown): boolean {
+  if (exception instanceof AppError) return exception.code === 'SERVICE_UNAVAILABLE';
+  return !(exception instanceof HttpException);
 }
 
 function statusFor(exception: unknown): number {

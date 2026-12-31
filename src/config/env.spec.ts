@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv as readDotenv } from 'node:util';
 import { dbCredentials, parseEnv } from './env.js';
 
 const DB = { DB_HOST: 'localhost', DB_NAME: 'wellow', DB_USER: 'wellow', DB_PASSWORD: 'change-me' };
 const REDIS = { REDIS_HOST: 'localhost', REDIS_PASSWORD: 'change-me' };
-const REQUIRED = { ...DB, ...REDIS };
+const REQUIRED = { ...DB, ...REDIS, JWT_SECRET: 'test-secret-test-secret-test-secret' };
 
 describe('parseEnv', () => {
   it('기본값을 채운다', () => {
@@ -13,6 +15,9 @@ describe('parseEnv', () => {
       DB_PORT: 5432,
       DB_SSL: false,
       REDIS_PORT: 6379,
+      APPLE_CLIENT_IDS: [],
+      GOOGLE_CLIENT_IDS: [],
+      KAKAO_APP_IDS: [],
       APP_MINIMUM_VERSION: '0.0.0',
       APP_STORE_URL: '',
       SUPPORT_EMAIL: '',
@@ -21,6 +26,19 @@ describe('parseEnv', () => {
       MAINTENANCE_ENDS_AT: '',
       SENTRY_DSN: '',
     });
+  });
+
+  it('앱 ID는 쉼표로 여러 개 적을 수 있다', () => {
+    expect(parseEnv({ ...REQUIRED, GOOGLE_CLIENT_IDS: 'ios, web,' }).GOOGLE_CLIENT_IDS).toEqual(['ios', 'web']);
+  });
+
+  it('JWT_SECRET이 짧으면 시작하지 않는다', () => {
+    expect(() => parseEnv({ ...REQUIRED, JWT_SECRET: 'short' })).toThrow('JWT_SECRET');
+  });
+
+  it('배포용 예시를 그대로 쓰면 JWT_SECRET이 비어 있어 시작하지 않는다', () => {
+    const example = readDotenv(readFileSync('deploy/.env.example', 'utf8'));
+    expect(() => parseEnv({ ...REQUIRED, ...example })).toThrow('환경 변수를 확인해 주세요: JWT_SECRET (');
   });
 
   it('DB_SSL을 켜면 서버와 마이그레이션이 암호화해서 연결한다', () => {

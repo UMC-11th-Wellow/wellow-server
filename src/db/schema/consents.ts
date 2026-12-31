@@ -11,6 +11,9 @@ export const CONSENT_TYPES = [
   'calendar_read',
   'marketing_push',
 ] as const;
+export type ConsentType = (typeof CONSENT_TYPES)[number];
+/** 이 동의를 모두 마쳐야 서비스를 쓸 수 있습니다. 철회는 탈퇴로만 합니다. */
+export const REQUIRED_CONSENT_TYPES = ['terms', 'privacy', 'age_19_plus'] as const satisfies ConsentType[];
 
 /** 약관·동의 문서 버전 */
 export const consentDocuments = pgTable(

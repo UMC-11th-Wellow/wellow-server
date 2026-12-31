@@ -4,6 +4,16 @@ import { z } from 'zod';
 const port = z.coerce.number().int().min(1).max(65535);
 /** 비워 두면 쓰지 않는 값 */
 const emptyOr = <T extends z.ZodType<string>>(schema: T) => z.union([z.literal(''), schema]).default('');
+/** 쉼표로 나눠 적는 값 */
+const list = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean),
+  );
 
 // Sentry는 주소 모양이 틀리면 값을 그대로 로그에 찍고 꺼집니다. 그 전에 `https://<공개 키>@<주소>/<프로젝트 번호>` 모양인지 확인합니다.
 const SENTRY_DSN = /^https?:\/\/\w+@[\w.-]+(:\d+)?\/([\w.-]+\/)*\d+$/;
@@ -20,6 +30,10 @@ const EnvSchema = z.object({
   REDIS_HOST: z.string().min(1),
   REDIS_PORT: port.default(6379),
   REDIS_PASSWORD: z.string().min(1),
+  JWT_SECRET: z.string().min(32),
+  APPLE_CLIENT_IDS: list,
+  GOOGLE_CLIENT_IDS: list,
+  KAKAO_APP_IDS: list,
   APP_MINIMUM_VERSION: z
     .string()
     .regex(/^\d{1,5}\.\d{1,5}\.\d{1,5}$/)

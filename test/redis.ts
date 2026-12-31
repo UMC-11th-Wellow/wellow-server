@@ -17,5 +17,10 @@ export function createTestRedis(): Redis {
     };
     return chain;
   };
-  return { multi, destroy: () => values.clear() } as unknown as Redis;
+  return {
+    multi,
+    get: (key: string) => Promise.resolve(values.get(key) ?? null),
+    set: (key: string, value: string) => Promise.resolve(void values.set(key, value)),
+    destroy: () => values.clear(),
+  } as unknown as Redis;
 }
