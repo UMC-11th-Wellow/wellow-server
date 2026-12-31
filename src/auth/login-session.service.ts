@@ -10,7 +10,7 @@ import type { TokenPair } from './auth.schema.js';
 
 const ISSUER = 'wellow-server';
 const ACCESS = { audience: 'wellow-access', seconds: 60 * 60 };
-const REFRESH = { audience: 'wellow-refresh', seconds: 90 * 24 * 60 * 60 };
+const REFRESH = { audience: 'wellow-refresh', seconds: 30 * 24 * 60 * 60 };
 
 /** 토큰에 담긴 사용자와 로그인. `loginId`는 로그인할 때마다 새로 만듭니다. */
 interface Login {
