@@ -58,7 +58,7 @@ export const RefreshSchema = z.object({
 
 export const TokenPairSchema = z.object({
   accessToken: z.string().meta({
-    description: '1시간 동안 쓰는 JWT. 요청마다 Authorization 헤더로 보냅니다.',
+    description: '30분 동안 쓰는 JWT. 요청마다 Authorization 헤더로 보냅니다.',
     example: 'eyJhbGciOiJIUzI1NiJ9.access',
   }),
   refreshToken: z.string().meta({
