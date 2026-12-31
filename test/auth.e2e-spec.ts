@@ -118,12 +118,12 @@ describe('소셜 로그인', () => {
     expect(body.result).toEqual({ id: user.id, plan: 'free', timezone: 'Asia/Seoul' });
   });
 
-  it('토큰이 없거나 틀리거나, 리프레시 토큰이거나, 1시간이 지났으면 401 UNAUTHORIZED를 준다', async () => {
+  it('토큰이 없거나 틀리거나, 리프레시 토큰이거나, 30분이 지났으면 401 UNAUTHORIZED를 준다', async () => {
     const { accessToken, refreshToken } = await login('bad-token');
     for (const token of [undefined, 'x', `${accessToken}x`, refreshToken]) {
       expect((await whoAmI(token).expect(401)).body.code).toBe('UNAUTHORIZED');
     }
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 61 * 60 * 1000 });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 31 * 60 * 1000 });
     expect((await whoAmI(accessToken).expect(401)).body.code).toBe('UNAUTHORIZED');
   });
 
