@@ -26,7 +26,7 @@
 Docker가 있는 서버의 빈 폴더에 `compose.yml`, `deploy.sh`, `runner-guard.sh`, `.env.example`을 복사한 뒤 그 폴더에서 실행합니다.
 
 ```sh
-cp .env.example .env && chmod 600 .env      # DB_PASSWORD, REDIS_PASSWORD, EDGE_PROXY를 채웁니다
+cp .env.example .env && chmod 600 .env      # DB_PASSWORD, REDIS_PASSWORD, JWT_SECRET, EDGE_PROXY를 채웁니다
 mkdir -p .docker && chmod 700 .docker
 docker --config "$PWD/.docker" login ghcr.io -u <GitHub 아이디>   # read:packages만 있는 토큰
 docker compose up -d deployer
