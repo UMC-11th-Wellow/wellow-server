@@ -177,6 +177,7 @@ create(@Body({ schema: CreateRoutineSchema }) body: CreateRoutine): Promise<Rout
 - 로그인처럼 반복 시도를 막아야 하는 API에는 속도 제한을 둡니다: `@LimitPerIp(10)`(1분에 IP마다 10번).
 - 점검 중에는 모든 API가 503으로 막힙니다. 점검 중에도 답해야 하면 `@AllowDuringMaintenance()`를 붙입니다.
 - 모든 API는 로그인이 필요합니다(`src/auth/auth.guard.ts`). 로그인한 사용자는 `@CurrentUser() user: LoginUser`로 받습니다. 로그인 없이 쓰는 API에만 `@Public()`을 붙입니다.
+- 필수 동의를 마치지 않은 사용자는 403으로 막힙니다. 동의 전에도 써야 하는 API에만 `@AllowWithoutConsent()`를 붙입니다.
 - 로그인 없이 쓸 수 있는 API를 만들면 이유를 PR에 적습니다.
 
 ## 11. 테스트

@@ -30,5 +30,60 @@ export const ConsentsSchema = z.object({
   items: z.array(ConsentSchema).meta({ description: '동의 항목 7개', example: EXAMPLE }),
 });
 
+/** 철회하면 바로 지우는 데이터 */
+export const PURGED_DATA_SCOPES = ['memories', 'call_transcripts', 'calendar_summaries'] as const;
+export const SavedConsentsSchema = ConsentsSchema.extend({
+  purgedDataScopes: z
+    .array(z.enum(PURGED_DATA_SCOPES))
+    .describe(
+      '철회로 바로 지운 데이터. 없으면 빈 배열. `memories` 기억, `call_transcripts` 대화 글, `calendar_summaries` 바쁜 날 여부',
+    ),
+});
+
+const documentVersion = z.string().min(1).max(32).meta({ example: '2026-12-29-draft' });
+export const SaveConsentsSchema = z.object({
+  items: z
+    .array(
+      z.discriminatedUnion('granted', [
+        z.object({
+          consentType: ConsentTypeSchema,
+          granted: z.literal(true).describe('동의함'),
+          documentVersion: documentVersion.describe('화면에 보여 준 문서의 버전'),
+        }),
+        z.object({
+          consentType: ConsentTypeSchema,
+          granted: z.literal(false).describe('동의하지 않거나 철회함'),
+          documentVersion: documentVersion
+            .optional()
+            .describe('보내지 않아도 됩니다. 마지막으로 동의한 버전으로 적습니다.'),
+        }),
+      ]),
+    )
+    .min(1)
+    .max(CONSENT_TYPES.length)
+    .refine((items) => new Set(items.map((item) => item.consentType)).size === items.length, {
+      message: '같은 항목을 두 번 보낼 수 없어요.',
+    })
+    .describe('바꿀 항목'),
+});
+
+/** API 문서에서 골라 보낼 수 있는 요청 */
+export const SAVE_EXAMPLES: Record<string, SaveConsents> = {
+  '필수 동의': {
+    items: REQUIRED_CONSENT_TYPES.map((consentType) => ({
+      consentType,
+      granted: true,
+      documentVersion: '2026-12-29-draft',
+    })),
+  },
+  '메모리 저장 동의': {
+    items: [{ consentType: 'memory_storage', granted: true, documentVersion: '2026-12-29-draft' }],
+  },
+  '메모리 저장 철회': { items: [{ consentType: 'memory_storage', granted: false }] },
+};
+
+export type SaveConsents = z.infer<typeof SaveConsentsSchema>;
 export type Consent = z.infer<typeof ConsentSchema>;
 export type Consents = z.infer<typeof ConsentsSchema>;
+export type SavedConsents = z.infer<typeof SavedConsentsSchema>;
+export type PurgedDataScope = (typeof PURGED_DATA_SCOPES)[number];
