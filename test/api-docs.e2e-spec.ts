@@ -2,8 +2,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { SocialLoginSchema } from '../src/auth/auth.schema.js';
+import { RefreshSchema, SocialLoginSchema } from '../src/auth/auth.schema.js';
 import { AppModule } from '../src/app.module.js';
+import { fillRefreshToken } from '../src/common/api-docs.js';
 import { setupApp } from '../src/app.setup.js';
 import { DB } from '../src/db/db.module.js';
 import { REDIS } from '../src/redis/redis.module.js';
@@ -79,6 +80,17 @@ function withoutDescription(schema: Schema | undefined, path: string): string[] 
 }
 
 describe('API 문서', () => {
+  it('재발급 예시를 그대로 보낼 때만 저장해 둔 토큰을 넣고, 직접 고친 요청은 그대로 보낸다', () => {
+    vi.stubGlobal('localStorage', { getItem: () => 'saved' });
+    const send = (body: string) => fillRefreshToken({ url: 'http://localhost:3000/v1/auth/refresh', body }).body;
+    const { example } = RefreshSchema.shape.refreshToken.meta() ?? {};
+    expect(send(JSON.stringify({ refreshToken: example }, null, 2))).toBe('{"refreshToken":"saved"}');
+    for (const body of ['{"refreshToken":"wrong"}', '{"refreshToken":"a.b.c"}', '{}', '{bad']) {
+      expect(send(body)).toBe(body);
+    }
+    vi.unstubAllGlobals();
+  });
+
   it('모든 API에 요약, 설명이 있는 태그, 성공 응답이 있다', () => {
     const tags = (document.tags ?? []).filter(({ description }) => description).map(({ name }) => name);
     for (const [name, { summary, tags: used = [], responses }] of operations) {
