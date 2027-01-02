@@ -3,7 +3,14 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import type { Db } from '../src/db/db.module.js';
-import { consentDocuments, souvenirs, subscriptions, userConsents, users } from '../src/db/schema/index.js';
+import {
+  consentDocuments,
+  REQUIRED_CONSENT_TYPES,
+  souvenirs,
+  subscriptions,
+  userConsents,
+  users,
+} from '../src/db/schema/index.js';
 import { UserProfileSchema } from '../src/me/profile.schema.js';
 import { createTestApp } from './app.js';
 import { createTestDb } from './db.js';
@@ -148,6 +155,122 @@ describe('내 정보', () => {
           .set({ currentPeriodEndAt: new Date(now.getTime() - 1) })
           .where(renewing);
         expect(await billingAt()).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe('수정', () => {
+    const patch = (user: User, settings: object) =>
+      request(app.getHttpServer()).patch('/v1/me').set(user.headers).send(settings);
+
+    async function joinWithConsent() {
+      const user = await join();
+      const items = REQUIRED_CONSENT_TYPES.map((consentType) => ({
+        consentType,
+        documentVersion: DRAFT,
+        granted: true,
+      }));
+      await request(app.getHttpServer()).put('/v1/me/consents').set(user.headers).send({ items }).expect(200);
+      return user;
+    }
+
+    it('토큰이 없거나 잘못되면 401을 준다', async () => {
+      for (const authorization of ['', 'Bearer invalid']) {
+        const response = request(app.getHttpServer()).patch('/v1/me').send({ tone: 'gentle' });
+        if (authorization) response.set('Authorization', authorization);
+        const { body } = await response.expect(401);
+        expect(body.code).toBe('UNAUTHORIZED');
+      }
+    });
+
+    it('로그인했어도 필수 동의를 마치지 않으면 403을 주고 저장하지 않는다', async () => {
+      const user = await join();
+      const { body } = await patch(user, { callName: '웰리' }).expect(403);
+      expect(body).toMatchObject({
+        code: 'CONSENT_REQUIRED',
+        result: { requiredConsents: REQUIRED_CONSENT_TYPES },
+      });
+      expect((await get(user).expect(200)).body.result.callName).toBeNull();
+    });
+
+    it('본인의 보낸 설정만 저장하고 재조회해도 수정한 프로필과 같다', async () => {
+      const [mine, other] = [await joinWithConsent(), await joinWithConsent()];
+      const beforeOther = (await get(other).expect(200)).body;
+      const settings = {
+        callName: '😀'.repeat(10),
+        tone: 'strict',
+        callMinute: 1440,
+        timezone: 'US/Eastern',
+        weeklyGoalDays: 3,
+      };
+
+      const { body } = await patch(mine, settings).expect(200);
+      expect(body).toMatchObject({ isSuccess: true, code: 'OK', result: { id: mine.id, ...settings } });
+      expect((await get(mine).expect(200)).body).toEqual(body);
+      const { body: changed } = await patch(mine, { callName: null, callMinute: 360, timezone: 'UTC' }).expect(200);
+      expect(changed.result).toEqual({ ...body.result, callName: null, callMinute: 360, timezone: 'UTC' });
+      expect((await get(other).expect(200)).body).toEqual(beforeOther);
+    });
+
+    it('잘못된 값이 섞이면 보낸 다른 설정과 온보딩 시각도 저장하지 않는다', async () => {
+      const user = await joinWithConsent();
+      const before = (await get(user).expect(200)).body;
+      const invalid = [
+        { callName: '가'.repeat(11) },
+        { callName: '👨‍👩‍👧‍👦👨‍👩‍👧‍👦' },
+        { callName: '웰리\0' },
+        { callName: '\uD800' },
+        { callName: 10 },
+        { tone: 'polite' },
+        { callMinute: 350 },
+        { callMinute: 1441 },
+        { callMinute: 361 },
+        { callMinute: '360' },
+        { timezone: 'Mars/Olympus' },
+        { timezone: '+09:00' },
+        { timezone: 'PST' },
+        { weeklyGoalDays: 2 },
+        { weeklyGoalDays: 3.5 },
+        { weeklyGoalDays: 6 },
+        { completeOnboarding: 'true' },
+        { id: user.id },
+      ];
+      for (const field of invalid) {
+        const { body } = await patch(user, { tone: 'strict', completeOnboarding: true, ...field }).expect(400);
+        expect(body.code, JSON.stringify(field)).toBe('VALIDATION_ERROR');
+      }
+      const { body } = await request(app.getHttpServer())
+        .patch('/v1/me')
+        .set(user.headers)
+        .type('json')
+        .send('{"tone":')
+        .expect(400);
+      expect(body.code).toBe('VALIDATION_ERROR');
+      expect((await get(user).expect(200)).body).toEqual(before);
+    });
+
+    it('온보딩을 다시 완료하거나 false를 보내도 처음 완료한 시각을 유지하며 다른 설정은 저장한다', async () => {
+      const user = await joinWithConsent();
+      const first = new Date();
+      vi.useFakeTimers({ toFake: ['Date'], now: first });
+      try {
+        const notCompleted = await patch(user, { completeOnboarding: false }).expect(200);
+        expect(notCompleted.body.result.onboardingCompletedAt).toBeNull();
+
+        const completed = await patch(user, { completeOnboarding: true, callName: '웰리' }).expect(200);
+        const onboardingCompletedAt = first.toISOString();
+        expect(completed.body.result).toMatchObject({ onboardingCompletedAt, callName: '웰리' });
+
+        vi.setSystemTime(new Date(first.getTime() + 1000));
+        const repeated = await patch(user, { completeOnboarding: true, tone: 'gentle' }).expect(200);
+        expect(repeated.body.result).toMatchObject({ onboardingCompletedAt, tone: 'gentle' });
+        const unchanged = await patch(user, { completeOnboarding: false }).expect(200);
+        expect(unchanged.body).toEqual(repeated.body);
+        const omitted = await patch(user, {}).expect(200);
+        expect(omitted.body).toEqual(repeated.body);
+        expect((await get(user).expect(200)).body).toEqual(omitted.body);
       } finally {
         vi.useRealTimers();
       }

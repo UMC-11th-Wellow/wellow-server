@@ -202,6 +202,19 @@ describe('API 문서', () => {
     expect(success?.result?.properties?.souvenirCount).toMatchObject({ minimum: 0 });
   });
 
+  it('내 정보 수정은 필수 동의와 요청 검증 오류를 보여 주고 조회와 같은 응답을 사용한다', () => {
+    const operation = operations.find(([name]) => name === 'patch /v1/me')?.[1];
+    expect(operation?.security).toEqual([{ bearer: [] }]);
+    expect(codesOf('patch /v1/me', 401)).toContain('UNAUTHORIZED');
+    expect(codesOf('patch /v1/me', 403)).toContain('CONSENT_REQUIRED');
+    expect(codesOf('patch /v1/me', 400)).toContain('VALIDATION_ERROR');
+    const requestBody = operation?.requestBody as Content | undefined;
+    const requestSchema = requestBody?.content?.['application/json'].schema;
+    expect(requestSchema?.properties?.callMinute).toMatchObject({ minimum: 360, maximum: 1440, multipleOf: 10 });
+    const success = (method: string) => responseOf(`${method} /v1/me`, 200)?.content?.['application/json'].schema;
+    expect(success('patch')).toEqual(success('get'));
+  });
+
   it('점검 중에도 답하는 API에는 점검 오류가 나오지 않는다', () => {
     expect(codesOf('get /v1/health', 503)).toEqual(['SERVICE_UNAVAILABLE']);
   });
