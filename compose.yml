@@ -37,7 +37,7 @@ services:
   livekit:
     image: livekit/livekit-server:v1.14.1
     environment:
-      LIVEKIT_KEYS: '${LIVEKIT_API_KEY:?.env에 LIVEKIT_API_KEY 필요}: ${LIVEKIT_API_SECRET:?.env에 LIVEKIT_API_SECRET 필요}'
+      LIVEKIT_KEYS: '${LIVEKIT_API_KEY:-devkey}: ${LIVEKIT_API_SECRET:-change-me-change-me-change-me-change-me}'
       LIVEKIT_CONFIG: |
         port: 7880
         rtc: { tcp_port: 7881, udp_port: 7882, node_ip: 127.0.0.1 }
