@@ -15,6 +15,9 @@ describe('parseEnv', () => {
       DB_PORT: 5432,
       DB_SSL: false,
       REDIS_PORT: 6379,
+      LIVEKIT_URL: '',
+      LIVEKIT_API_KEY: '',
+      LIVEKIT_API_SECRET: '',
       APPLE_CLIENT_IDS: [],
       GOOGLE_CLIENT_IDS: [],
       KAKAO_APP_IDS: [],
@@ -34,6 +37,11 @@ describe('parseEnv', () => {
 
   it('JWT_SECRET이 짧으면 시작하지 않는다', () => {
     expect(() => parseEnv({ ...REQUIRED, JWT_SECRET: 'short' })).toThrow('JWT_SECRET');
+  });
+
+  it('LiveKit 주소가 ws로 시작하지 않거나 비밀값이 짧으면 시작하지 않는다', () => {
+    const wrong = { LIVEKIT_URL: 'https://localhost:7880', LIVEKIT_API_SECRET: 'short' };
+    expect(() => parseEnv({ ...REQUIRED, ...wrong })).toThrow('LIVEKIT_URL, LIVEKIT_API_SECRET');
   });
 
   it('배포용 예시를 그대로 쓰면 JWT_SECRET이 비어 있어 시작하지 않는다', () => {

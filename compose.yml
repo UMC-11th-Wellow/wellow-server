@@ -33,6 +33,25 @@ services:
       timeout: 3s
       retries: 20
 
+  # 통화 소리를 전달합니다. 방은 서버만 만들 수 있게 합니다(auto_create: false).
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    environment:
+      LIVEKIT_KEYS: '${LIVEKIT_API_KEY:?.env에 LIVEKIT_API_KEY 필요}: ${LIVEKIT_API_SECRET:?.env에 LIVEKIT_API_SECRET 필요}'
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc: { tcp_port: 7881, udp_port: 7882, node_ip: 127.0.0.1 }
+        room: { auto_create: false }
+    ports:
+      - '127.0.0.1:7880:7880'
+      - '127.0.0.1:7881:7881'
+      - '127.0.0.1:7882:7882/udp'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:7880']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   pgdata18:
   redisdata:
