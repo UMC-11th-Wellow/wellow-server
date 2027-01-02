@@ -204,6 +204,21 @@ describe('API 문서', () => {
     expect(codesOf('get /v1/health', 503)).toEqual(['SERVICE_UNAVAILABLE']);
   });
 
+  it('내 루틴 목록 문서에 인증과 필수 동의 오류 및 당일 진행 현황이 나온다', () => {
+    const name = 'get /v1/routines';
+    const operation = operations.find(([key]) => key === name)?.[1];
+    expect(operation?.security).toEqual([{ bearer: [] }]);
+    expect(codesOf(name, 401)).toContain('UNAUTHORIZED');
+    expect(codesOf(name, 403)).toContain('CONSENT_REQUIRED');
+    const success = responseOf(name, 200)?.content?.['application/json'].schema.properties;
+    expect(success?.code).toMatchObject({ enum: ['OK'] });
+    expect(success?.result?.properties).toMatchObject({
+      serviceDate: { format: 'date' },
+      today: { properties: { totalCount: { type: 'integer' }, practicedCount: { type: 'integer' } } },
+      items: { items: { properties: { todayGroup: { enum: ['today', 'off'] } } } },
+    });
+  });
+
   it('DB도 Redis도 쓰지 않는 API에는 연결 오류가 나오지 않는다', () => {
     expect(codesOf('get /v1/app/status', 503)).toEqual([]);
   });

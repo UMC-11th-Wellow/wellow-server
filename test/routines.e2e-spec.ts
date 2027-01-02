@@ -1,12 +1,13 @@
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import type { Db } from '../src/db/db.module.js';
-import { routineCatalog, routineEvents, routines } from '../src/db/schema/routines.js';
+import { routineCatalog, routineCheckins, routineEvents, routines } from '../src/db/schema/routines.js';
+import { REQUIRED_CONSENT_TYPES, users } from '../src/db/schema/index.js';
 import { SAVE_EXAMPLES } from '../src/me/consents.schema.js';
 import { CATALOG_EXAMPLE } from '../src/routines/routines.catalog-example.js';
-import { CREATE_ROUTINE_EXAMPLES, CreatedRoutineSchema } from '../src/routines/routines.schema.js';
+import { CREATE_ROUTINE_EXAMPLES, CreatedRoutineSchema, RoutineListSchema } from '../src/routines/routines.schema.js';
 import { createTestApp } from './app.js';
 import { createTestDb } from './db.js';
 
@@ -302,5 +303,224 @@ describe('루틴', () => {
       await db.execute(sql`ALTER TABLE routine_events DROP CONSTRAINT test_reject_routine_event`);
       logError.mockRestore();
     }
+  });
+
+  describe('내 루틴 목록 조회', () => {
+    const MONDAY = '2027-01-04';
+    const path = '/v1/routines';
+    const routineDefaults = {
+      unit: 'check',
+      originalTarget: 1,
+      currentTarget: 1,
+      daysOfWeek: 2,
+      timeSlot: 'any',
+      createdServiceDate: '2027-01-02',
+    } as const;
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${MONDAY}T09:00:00+09:00`) }));
+    afterEach(() => vi.useRealTimers());
+
+    async function getList(headers: { Authorization: string }) {
+      const { body } = await request(app.getHttpServer()).get(path).set(headers).expect(200);
+      return RoutineListSchema.parse(body.result);
+    }
+
+    it('로그인이 필요하고 필수 동의가 빠지면 403을 준다', async () => {
+      for (const authorization of ['', 'Bearer invalid']) {
+        const response = request(app.getHttpServer()).get(path);
+        if (authorization) response.set('Authorization', authorization);
+        expect((await response.expect(401)).body.code).toBe('UNAUTHORIZED');
+      }
+
+      const user = await join(false);
+      const { body } = await request(app.getHttpServer()).get(path).set(user.headers).expect(403);
+      expect(body).toMatchObject({ code: 'CONSENT_REQUIRED', result: { requiredConsents: REQUIRED_CONSENT_TYPES } });
+    });
+
+    it('루틴이 없으면 빈 목록과 0건 집계를 준다', async () => {
+      const user = await join();
+      const { body } = await request(app.getHttpServer()).get(path).set(user.headers).expect(200);
+      expect(body).toEqual({
+        isSuccess: true,
+        code: 'OK',
+        message: '요청에 성공했어요.',
+        result: {
+          serviceDate: MONDAY,
+          activeCount: 0,
+          maxActiveCount: 5,
+          today: { totalCount: 0, practicedCount: 0 },
+          items: [],
+        },
+      });
+    });
+
+    it('추천 루틴을 만들면 생성 응답과 같은 오늘 상태로 목록에 표시한다', async () => {
+      const { headers } = await join();
+      const { body } = await request(app.getHttpServer())
+        .post(path)
+        .set(headers)
+        .send({ ...catalogRoutine, daysOfWeek: 2 })
+        .expect(201);
+      const created = CreatedRoutineSchema.parse(body.result);
+      const list = await getList(headers);
+      expect(list).toMatchObject({
+        activeCount: 1,
+        today: { totalCount: 1, practicedCount: 0 },
+        items: [
+          {
+            id: created.id,
+            catalogCode: created.catalogCode,
+            name: created.name,
+            isScheduledToday: true,
+            todayGroup: created.todayGroup,
+            todayStatus: created.todayStatus,
+          },
+        ],
+      });
+    });
+
+    it('오늘 할 루틴을 생성 순서대로 먼저 보여 주고 그중 완료와 부분 완료를 센다', async () => {
+      const user = await join();
+      const mine = { ...routineDefaults, userId: user.id };
+      const [off, done, paused, extra, missed] = await db
+        .insert(routines)
+        .values([
+          { ...mine, name: '화요일 루틴', daysOfWeek: 4, createdAt: new Date('2027-01-02T00:00:00Z') },
+          { ...mine, name: '완료한 루틴', createdAt: new Date('2027-01-02T00:01:00Z') },
+          {
+            ...mine,
+            name: '쉬는 루틴',
+            status: 'paused',
+            pausedUntilServiceDate: MONDAY,
+            createdAt: new Date('2027-01-02T00:02:00Z'),
+          },
+          { ...mine, name: '오늘 하기로 올린 루틴', daysOfWeek: 4, createdAt: new Date('2027-01-02T00:03:00Z') },
+          { ...mine, name: '못 한 루틴', createdAt: new Date('2027-01-02T00:04:00Z') },
+        ])
+        .returning({ id: routines.id });
+      const checkin = { userId: user.id, serviceDate: MONDAY, targetSnapshot: 1 } as const;
+      await db.insert(routineCheckins).values([
+        { ...checkin, routineId: done.id, status: 'done' },
+        { ...checkin, routineId: extra.id, status: 'planned', isExtra: true },
+        { ...checkin, routineId: missed.id, status: 'missed' },
+        { ...checkin, routineId: paused.id, status: 'done', isExtra: true },
+      ]);
+
+      const list = await getList(user.headers);
+      expect(list).toMatchObject({
+        serviceDate: MONDAY,
+        activeCount: 4,
+        maxActiveCount: 5,
+        today: { totalCount: 3, practicedCount: 1 },
+        items: [
+          { id: done.id, isScheduledToday: true, todayGroup: 'today', offReason: null, todayStatus: 'done' },
+          { id: extra.id, isScheduledToday: false, todayGroup: 'today', offReason: null, todayStatus: 'planned' },
+          { id: missed.id, isScheduledToday: true, todayGroup: 'today', offReason: null, todayStatus: 'missed' },
+          { id: off.id, isScheduledToday: false, todayGroup: 'off', offReason: 'not_scheduled', todayStatus: null },
+          {
+            id: paused.id,
+            status: 'paused',
+            isScheduledToday: true,
+            todayGroup: 'off',
+            offReason: 'paused',
+            pausedUntilServiceDate: MONDAY,
+          },
+        ],
+      });
+
+      await db
+        .update(routineCheckins)
+        .set({ status: 'partial' })
+        .where(and(eq(routineCheckins.userId, user.id), eq(routineCheckins.routineId, extra.id)));
+      const afterPractice = await getList(user.headers);
+      expect(afterPractice.today).toEqual({ totalCount: 3, practicedCount: 2 });
+      expect(afterPractice.items[1]).toMatchObject({ id: extra.id, todayGroup: 'today', todayStatus: 'partial' });
+    });
+
+    it('삭제한 루틴과 다른 사용자의 루틴 및 체크인을 목록과 집계에서 뺀다', async () => {
+      const mine = await join();
+      const other = await join();
+      const [visible, deleted, foreign] = await db
+        .insert(routines)
+        .values([
+          { ...routineDefaults, userId: mine.id, name: '가방 챙기기', cue: '저녁 먹고 나면' },
+          { ...routineDefaults, userId: mine.id, name: '삭제한 루틴', status: 'deleted', deletedAt: new Date() },
+          { ...routineDefaults, userId: other.id, name: '다른 사용자의 루틴' },
+        ])
+        .returning({ id: routines.id });
+      const checkin = { serviceDate: MONDAY, targetSnapshot: 1, status: 'done' } as const;
+      await db.insert(routineCheckins).values([
+        { ...checkin, userId: mine.id, routineId: deleted.id },
+        { ...checkin, userId: other.id, routineId: foreign.id },
+      ]);
+
+      const { body } = await request(app.getHttpServer()).get(path).set(mine.headers).expect(200);
+      expect(body.result).toEqual({
+        serviceDate: MONDAY,
+        activeCount: 1,
+        maxActiveCount: 5,
+        today: { totalCount: 1, practicedCount: 0 },
+        items: [
+          {
+            id: visible.id,
+            catalogCode: null,
+            name: '가방 챙기기',
+            category: 'uncategorized',
+            unit: 'check',
+            unitLabel: null,
+            currentTarget: 1,
+            originalTarget: 1,
+            daysOfWeek: 2,
+            timeSlot: 'any',
+            cue: '저녁 먹고 나면',
+            status: 'active',
+            isScheduledToday: true,
+            todayGroup: 'today',
+            offReason: null,
+            pausedUntilServiceDate: null,
+            todayStatus: 'planned',
+          },
+        ],
+      });
+    });
+
+    it('사용자 시간대의 오전 4시에 조회 요일과 당일 체크인이 바뀌고 예약 수정이 반영된다', async () => {
+      vi.setSystemTime(new Date(`${MONDAY}T03:59:59-05:00`));
+      const user = await join();
+      await db.update(users).set({ timezone: 'America/New_York' }).where(eq(users.id, user.id));
+      const [routine] = await db
+        .insert(routines)
+        .values({
+          ...routineDefaults,
+          userId: user.id,
+          name: '산책',
+          unit: 'time',
+          unitLabel: '분',
+          originalTarget: 10,
+          currentTarget: 10,
+          pendingTarget: 15,
+          daysOfWeek: 1,
+          pendingDaysOfWeek: 2,
+          pendingEffectiveDate: MONDAY,
+        })
+        .returning({ id: routines.id });
+      const checkin = { userId: user.id, routineId: routine.id, targetSnapshot: 10 } as const;
+      await db.insert(routineCheckins).values([
+        { ...checkin, serviceDate: '2027-01-03', status: 'done' },
+        { ...checkin, serviceDate: MONDAY, status: 'missed', targetSnapshot: 15 },
+      ]);
+
+      expect(await getList(user.headers)).toMatchObject({
+        serviceDate: '2027-01-03',
+        today: { totalCount: 1, practicedCount: 1 },
+        items: [{ id: routine.id, daysOfWeek: 1, currentTarget: 10, isScheduledToday: true, todayStatus: 'done' }],
+      });
+      vi.setSystemTime(new Date(`${MONDAY}T04:00:00-05:00`));
+      expect(await getList(user.headers)).toMatchObject({
+        serviceDate: MONDAY,
+        today: { totalCount: 1, practicedCount: 0 },
+        items: [{ id: routine.id, daysOfWeek: 2, currentTarget: 15, isScheduledToday: true, todayStatus: 'missed' }],
+      });
+    });
   });
 });

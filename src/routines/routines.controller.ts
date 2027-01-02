@@ -9,14 +9,26 @@ import {
   CreatedRoutineSchema,
   CreateRoutineSchema,
   RoutineCatalogSchema,
+  RoutineListSchema,
 } from './routines.schema.js';
-import type { CreatedRoutine, CreateRoutine, RoutineCatalog } from './routines.schema.js';
+import type { CreatedRoutine, CreateRoutine, RoutineCatalog, RoutineList } from './routines.schema.js';
 import { RoutinesService } from './routines.service.js';
 
 @ApiTags('Routines')
 @Controller('routines')
 export class RoutinesController {
   constructor(private readonly routines: RoutinesService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: '내 루틴 목록 조회 (F3-01, F3-01b)',
+    description:
+      '사용자 시간대의 오전 4시를 기준으로 삭제되지 않은 루틴과 오늘 진행 현황을 조회합니다. 오늘 할 루틴이 먼저 나오며, 각 그룹 안에서는 생성 순서대로 표시합니다.',
+  })
+  @ApiSuccess('OK', RoutineListSchema, '내 루틴 목록과 오늘 진행 현황')
+  list(@CurrentUser() user: LoginUser): Promise<RoutineList> {
+    return this.routines.list(user.id, user.timezone, new Date());
+  }
 
   @Get('catalog')
   @ApiOperation({
