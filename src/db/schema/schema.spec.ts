@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableName, gt, is } from 'drizzle-orm';
+import { and, desc, eq, getTableName, gt, is, sql } from 'drizzle-orm';
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import { createTestDb } from '../../../test/db.js';
 import type { Db } from '../db.module.js';
@@ -92,6 +92,14 @@ describe('DB 테이블', () => {
     expect(tables).toHaveLength(23);
     for (const table of tables)
       await expect(db.select().from(table).limit(0), getTableName(table)).resolves.toEqual([]);
+  });
+
+  it('벡터를 저장하고 뜻이 가까운 순서로 찾을 수 있다', async () => {
+    const { rows } = await db.execute(sql`
+      select name from (values ('먼 것', '[0,1]'::vector), ('가까운 것', '[1,0.1]'::vector)) as items (name, embedding)
+      order by embedding <=> '[1,0]'::vector
+    `);
+    expect(rows).toEqual([{ name: '가까운 것' }, { name: '먼 것' }]);
   });
 
   it('사용자 데이터 테이블은 모두 탈퇴할 때 함께 지워지게 연결돼 있다', () => {

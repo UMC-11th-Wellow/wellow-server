@@ -2,7 +2,8 @@
 #   켜기: docker compose up -d --wait    끄기: docker compose down
 services:
   postgres:
-    image: postgres:18
+    # PostgreSQL 18에 pgvector만 더한 이미지. 쓰던 postgres:18의 데이터를 그대로 이어 씁니다.
+    image: pgvector/pgvector:0.8.7-pg18-trixie
     environment:
       POSTGRES_USER: ${DB_USER:?.env에 DB_USER 필요}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?.env에 DB_PASSWORD 필요}

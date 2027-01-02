@@ -1,6 +1,6 @@
 # wellow-server
 
-AI 음성 루틴 메이트 앱 **웰로우(Wellow)** 의 서버입니다. NestJS 12, TypeScript, PostgreSQL 18, Redis 8, Drizzle ORM을 씁니다.
+AI 음성 루틴 메이트 앱 **웰로우(Wellow)** 의 서버입니다. NestJS 12, TypeScript, PostgreSQL 18(pgvector), Redis 8, Drizzle ORM을 씁니다.
 
 ## 시작하기
 
@@ -14,6 +14,8 @@ docker compose up -d --wait     # 로컬 PostgreSQL과 Redis
 pnpm db:migrate                 # 테이블 만들기
 pnpm dev
 ```
+
+`compose.yml`이 바뀐 커밋을 받으면 `docker compose up -d --wait`와 `pnpm db:migrate`를 다시 실행합니다. 데이터는 그대로 남습니다.
 
 - 상태 확인: http://localhost:3000/v1/health
 - API 문서: http://localhost:3000/docs (`.env`에 `DEV_TOOLS=true`일 때)
