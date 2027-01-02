@@ -7,6 +7,7 @@ import type { Db } from '../db/db.module.js';
 import { notificationSettings } from '../db/schema/notifications.js';
 import { deviceTokens, userIdentities, users } from '../db/schema/users.js';
 import { ConsentsService, missingRequired } from '../me/consents.service.js';
+import { CallNameSchema, MAX_CALL_NAME_LENGTH } from '../me/profile.schema.js';
 import { ProfileService } from '../me/profile.service.js';
 import type { LoginResult, SocialLogin, TokenPair } from './auth.schema.js';
 import { LoginSessionService } from './login-session.service.js';
@@ -96,8 +97,9 @@ async function turnOffOtherDevices(tx: Pick<Db, 'update'>, userId: string, devic
 export function toCallName(name: string | undefined): string | null {
   let result = '';
   for (const { segment } of new Intl.Segmenter('ko').segment(name?.trim() ?? '')) {
-    if (Array.from(result + segment).length > 10) break;
+    if (Array.from(result + segment).length > MAX_CALL_NAME_LENGTH) break;
     result += segment;
   }
-  return result.trim() || null;
+  const parsed = CallNameSchema.safeParse(result);
+  return parsed.success ? parsed.data : null;
 }

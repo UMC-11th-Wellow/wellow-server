@@ -72,7 +72,7 @@ export const LoginResultSchema = TokenPairSchema.extend({
   requiresConsents: z.boolean().describe('필수 동의를 받아야 하는지'),
   suggestedCallName: z.string().nullable().meta({
     description:
-      '이름을 정하기 전, 온보딩을 마치기 전에만 줍니다. 서버에는 저장하지 않으므로, 이름 입력을 건너뛰면 앱이 이 값을 `callName`으로 저장합니다.',
+      '이름을 정하기 전, 온보딩을 마치기 전에만 줍니다. 저장 가능한 제안 이름이 없으면 null입니다. 이름 입력을 건너뛸 때 이 값이 있으면 앱이 `callName`으로 함께 보냅니다.',
     example: '웰리',
   }),
   user: UserProfileSchema.describe('로그인한 사용자'),
