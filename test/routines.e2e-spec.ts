@@ -209,6 +209,36 @@ describe('루틴', () => {
     expect(await db.select().from(routines).where(eq(routines.userId, userId))).toEqual([]);
   });
 
+  it('일반 단어의 끝 음절을 위기 표현의 시작으로 판단하지 않는다', async () => {
+    const { headers } = await join();
+    for (const input of [
+      { ...checkRoutine, name: '혼자 해보기' },
+      { ...checkRoutine, name: '혼자해보기' },
+      { ...checkRoutine, name: '감자 해 먹기' },
+      { ...checkRoutine, name: '피자 살 안 사기' },
+      { ...catalogRoutine, cue: '일어나자 해' },
+    ]) {
+      await request(app.getHttpServer()).post('/v1/routines').set(headers).send(input).expect(201);
+    }
+  });
+
+  it('단어 첫머리의 약 복용 표현만 복용류로 표시한다', async () => {
+    const { headers } = await join();
+    for (const [name, isMedicationLike] of [
+      ['기차 예약 챙기기', false],
+      ['예약챙기기', false],
+      ['약 챙기기', true],
+      ['비타민 챙기기', true],
+    ] as const) {
+      const { body } = await request(app.getHttpServer())
+        .post('/v1/routines')
+        .set(headers)
+        .send({ ...checkRoutine, name })
+        .expect(201);
+      expect(body.result.isMedicationLike).toBe(isMedicationLike);
+    }
+  });
+
   it('이름과 단서의 민감정보 및 위기 표현을 저장하기 전에 거절한다', async () => {
     const { id: userId, headers } = await join();
     const create = () => request(app.getHttpServer()).post('/v1/routines').set(headers);
@@ -217,6 +247,8 @@ describe('루틴', () => {
       [{ ...customRoutine, name: 'a@example.com' }, 'SENSITIVE_CONTENT_REJECTED'],
       [{ ...catalogRoutine, cue: '우울증 치료 후' }, 'SENSITIVE_CONTENT_REJECTED'],
       [{ ...customRoutine, name: '죽고 싶어요', cue: '병원 다녀와서' }, 'CRISIS_CONTENT_DETECTED'],
+      [{ ...checkRoutine, name: '자해' }, 'CRISIS_CONTENT_DETECTED'],
+      [{ ...checkRoutine, name: '자살' }, 'CRISIS_CONTENT_DETECTED'],
       [{ ...catalogRoutine, cue: '자 해 충동' }, 'CRISIS_CONTENT_DETECTED'],
     ] as const;
     for (const [input, code] of cases) {
