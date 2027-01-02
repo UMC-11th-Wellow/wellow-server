@@ -89,7 +89,7 @@ describe('DB 테이블', () => {
   const rejectedBy = (constraint: string) => ({ cause: expect.objectContaining({ constraint }) as unknown });
 
   it('마이그레이션에 코드의 모든 테이블과 컬럼이 있다', async () => {
-    expect(tables).toHaveLength(23);
+    expect(tables).toHaveLength(24);
     for (const table of tables)
       await expect(db.select().from(table).limit(0), getTableName(table)).resolves.toEqual([]);
   });
@@ -102,7 +102,13 @@ describe('DB 테이블', () => {
       })
       .map(getTableName);
     // 새 테이블이 여기에 걸리면 users에 연결합니다. 사용자 데이터가 없는 테이블만 이 목록에 더합니다.
-    expect(notLinked.sort()).toEqual(['billing_records_archive', 'consent_documents', 'subscription_events', 'users']);
+    expect(notLinked.sort()).toEqual([
+      'billing_records_archive',
+      'consent_documents',
+      'routine_catalog',
+      'subscription_events',
+      'users',
+    ]);
   });
 
   it('사용자를 지우면 서로 연결된 기록까지 지워지고 다른 사용자의 기록은 남는다', async () => {
