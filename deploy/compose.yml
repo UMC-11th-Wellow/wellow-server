@@ -35,6 +35,29 @@ services:
         # HTTPS를 받는 웹 서버가 이 이름으로 찾아옵니다.
         aliases: [wellow-server-dev]
 
+  # 통화방에 들어가는 웰리. 바꿀 때 통화가 끊기지 않게 deploy.sh가 새것을 먼저 띄웁니다(start_agent).
+  agent:
+    <<: *server
+    command: ['node', 'dist/agent/main.js', 'start']
+    mem_limit: 2g
+    # 직접 멈춰도 통화가 끝나길 기다립니다. src/agent/main.ts의 drainTimeout(11분)보다 길게 둡니다.
+    stop_grace_period: 12m
+    # LiveKit에 연결돼 통화를 받을 수 있으면 200을 줍니다.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8081').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    # default로 DB와 바깥(외부 AI)에, edge로 LiveKit에 연결합니다.
+    networks: [default, edge]
+
   # 배포할 때만 한 번 실행합니다: docker compose run --rm migrate
   migrate:
     <<: *server
