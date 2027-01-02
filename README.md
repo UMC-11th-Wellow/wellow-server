@@ -15,7 +15,7 @@ pnpm db:migrate                 # 테이블 만들기
 pnpm dev
 ```
 
-`compose.yml`이 바뀐 커밋을 받으면 `docker compose up -d --wait`를 다시 실행합니다. 데이터는 그대로 남습니다.
+`compose.yml`이 바뀐 커밋을 받으면 `docker compose up -d --wait`와 `pnpm db:migrate`를 다시 실행합니다. 데이터는 그대로 남습니다.
 
 - 상태 확인: http://localhost:3000/v1/health
 - API 문서: http://localhost:3000/docs (`.env`에 `DEV_TOOLS=true`일 때)
