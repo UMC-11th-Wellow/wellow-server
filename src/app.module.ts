@@ -12,9 +12,10 @@ import { LegalModule } from './legal/legal.module.js';
 import { ConsentGuard } from './me/consent.guard.js';
 import { MeModule } from './me/me.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { RoutinesModule } from './routines/routines.module.js';
 
 @Module({
-  imports: [ConfigModule, DbModule, RedisModule, AppStatusModule, AuthModule, LegalModule, MeModule],
+  imports: [ConfigModule, DbModule, RedisModule, AppStatusModule, AuthModule, LegalModule, MeModule, RoutinesModule],
   controllers: [HealthController],
   providers: [
     HealthService,

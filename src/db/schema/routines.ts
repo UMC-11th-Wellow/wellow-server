@@ -62,6 +62,32 @@ export const ROUTINE_EVENT_KINDS = [
   'resumed',
 ] as const;
 
+/** 온보딩과 루틴 만들기에서 고르는 추천 루틴 */
+export const routineCatalog = pgTable(
+  'routine_catalog',
+  {
+    id: id(),
+    catalogCode: varchar({ length: 64 }).notNull().unique(),
+    category: varchar({ length: 16, enum: ROUTINE_CATEGORIES }).notNull(),
+    shortName: varchar({ length: 32 }).notNull(),
+    fullName: varchar({ length: 32 }).notNull(),
+    unit: varchar({ length: 16, enum: ROUTINE_UNITS }).notNull(),
+    unitLabel: varchar({ length: 16 }),
+    defaultTarget: integer().notNull(),
+    minTarget: integer().notNull(),
+    suggestedTimeSlot: varchar({ length: 16, enum: TIME_SLOTS }).notNull(),
+    isMedicationLike: boolean().notNull().default(false),
+  },
+  (t) => [
+    oneOf('ck_routine_catalog_category', t.category, ROUTINE_CATEGORIES),
+    oneOf('ck_routine_catalog_unit', t.unit, ROUTINE_UNITS),
+    oneOf('ck_routine_catalog_time_slot', t.suggestedTimeSlot, TIME_SLOTS),
+    check('ck_routine_catalog_targets', sql`${t.minTarget} >= 1 AND ${t.defaultTarget} >= ${t.minTarget}`),
+    check('ck_routine_catalog_unit_label', sql`(${t.unit} = 'check') = (${t.unitLabel} IS NULL)`),
+    check('ck_routine_catalog_check_target', sql`${t.unit} <> 'check' OR ${t.defaultTarget} = 1`),
+  ],
+);
+
 /** 사용자 루틴 */
 export const routines = pgTable(
   'routines',
@@ -70,7 +96,7 @@ export const routines = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    catalogCode: varchar({ length: 64 }),
+    catalogCode: varchar({ length: 64 }).references(() => routineCatalog.catalogCode),
     name: varchar({ length: 32 }).notNull(),
     category: varchar({ length: 16, enum: ROUTINE_CATEGORIES }).notNull().default('uncategorized'),
     unit: varchar({ length: 16, enum: ROUTINE_UNITS }).notNull(),
@@ -112,7 +138,7 @@ export const routines = pgTable(
     ),
     check(
       'ck_routines_target_floor',
-      sql`${t.unit} <> 'time' OR (${t.originalTarget} >= 2 AND ${t.currentTarget} >= 2 AND (${t.pendingTarget} IS NULL OR ${t.pendingTarget} >= 2))`,
+      sql`${t.unit} <> 'time' OR ${t.catalogCode} IS NOT NULL OR (${t.originalTarget} >= 2 AND ${t.currentTarget} >= 2 AND (${t.pendingTarget} IS NULL OR ${t.pendingTarget} >= 2))`,
     ),
     check(
       'ck_routines_pending',
