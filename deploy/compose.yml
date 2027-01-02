@@ -44,7 +44,8 @@ services:
 
   db:
     <<: *common
-    image: postgres:18
+    # PostgreSQL 18에 pgvector만 더한 이미지. 쓰던 postgres:18의 데이터를 그대로 이어 씁니다.
+    image: pgvector/pgvector:0.8.7-pg18-trixie
     mem_limit: 512m
     environment:
       POSTGRES_USER: wellow

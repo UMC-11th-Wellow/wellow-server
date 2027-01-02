@@ -17,6 +17,7 @@
 ## 알아 둘 것
 
 - **새 환경 변수를 추가하면 병합하기 전에 개발 서버의 `.env`에 먼저 넣습니다.** 필수 값이 없으면 서버가 시작하지 못해 이전 버전으로 되돌아갑니다. `.env`는 인프라 담당에게 요청합니다.
+- **`db` 이미지를 바꾸는 PR은 병합하기 전에 개발 서버에서 먼저 바꿉니다.** 배포는 API만 바꾸고 DB 컨테이너는 그대로 두기 때문에, 새 확장 기능이 필요한 마이그레이션이 실패합니다. 명령은 [운영 명령](#운영-명령)에 있습니다.
 - **DB는 되돌리지 않습니다.** 마이그레이션은 지금 돌고 있는 버전의 서버도 계속 돌 수 있게 만듭니다([CONVENTIONS.md 7장](../docs/CONVENTIONS.md#7-데이터베이스)).
 - 실패한 이미지는 다시 시도하지 않습니다. 고쳐서 다시 병합합니다. 배포는 됐지만 버그가 있으면 그 PR을 되돌리는 PR을 병합합니다.
 - 이 폴더의 파일은 자동으로 반영되지 않습니다. 병합한 코드가 서버의 Docker 권한을 바로 쓰지 못하게 하기 위해서입니다. 바꾸면 인프라 담당이 확인하고 서버에 복사합니다.
@@ -62,3 +63,4 @@ https://dev.wellow.kro.kr {
 | DB 비밀번호 바꾸기 | `docker compose exec db psql -U wellow -c '\password'`로 DB에서 먼저 바꾸고, `.env`의 `DB_PASSWORD`도 같은 값으로 고친 뒤 아래 명령으로 적용합니다. `.env`만 바꾸면 API가 DB에 접속하지 못합니다. 그때는 `.env`를 이전 값으로 되돌려 다시 적용합니다. |
 | `.env`를 바꾼 뒤 적용 | `docker compose exec deployer flock .lock docker compose up -d --wait api` (배포 중이면 끝난 뒤 적용) |
 | `EDGE_PROXY`를 바꾼 뒤 적용 | `docker compose up -d deployer` |
+| `db` 이미지를 바꾼 뒤 적용 | 먼저 백업합니다: `docker compose exec -T db pg_dump -U wellow -Fc wellow > db.dump`. 그다음 `docker compose pull db && docker compose exec deployer flock .lock docker compose up -d --wait db` (다시 뜨는 몇 초 동안 API가 503을 줍니다) |
