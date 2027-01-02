@@ -2,4 +2,6 @@
 allowBuilds:
   # Swagger UI가 끌고 오는 설치 통계 수집기
   '@scarf/scarf': false
+  # 설치 스크립트가 아무 일도 하지 않습니다. 미리 만든 파일을 씁니다.
+  '@livekit/local-inference': false
   esbuild: true

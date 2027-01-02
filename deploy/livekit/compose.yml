@@ -1,0 +1,35 @@
+# 통화 소리를 전달하는 LiveKit 서버. 값은 같은 폴더의 .env에서 읽습니다. 설명은 ../README.md를 봅니다.
+# 다시 켜면 진행 중인 통화가 모두 끊겨서, develop을 배포해도 바뀌지 않게 API 서버와 따로 둡니다.
+name: wellow-livekit
+
+services:
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 2
+    security_opt: ['no-new-privileges:true']
+    logging:
+      options: { max-size: 10m, max-file: '3' }
+    environment:
+      LIVEKIT_KEYS: '${LIVEKIT_API_KEY:?.env에 LIVEKIT_API_KEY 필요}: ${LIVEKIT_API_SECRET:?.env에 LIVEKIT_API_SECRET 필요}'
+      # 밖에서는 TCP 443만 들어옵니다. 공용 입구가 WebRTC 연결을 알아보고 이 컨테이너의 443으로 넘깁니다.
+      # 네트워크가 둘이라 공용 입구가 들어오는 쪽 주소만 통화에 씁니다. 없으면 연결할 길을 찾지 못합니다.
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 443
+          udp_port: 7882
+          use_external_ip: false
+          node_ip: ${NODE_IP:-}
+          ips: { includes: ['${MEDIA_SUBNET:?.env에 MEDIA_SUBNET 필요}'] }
+        room: { auto_create: false }
+    networks:
+      edge: { aliases: [wellow-livekit] }
+      entrance: { aliases: [wellow-livekit] }
+
+networks:
+  # Agent와 Caddy가 접속하는 길. API 서버를 먼저 띄우면 만들어집니다.
+  edge: { name: wellow-server-dev_edge, external: true }
+  # 앱의 소리가 들어오는 길
+  entrance: { name: '${ENTRANCE_NETWORK:?.env에 ENTRANCE_NETWORK 필요}', external: true }

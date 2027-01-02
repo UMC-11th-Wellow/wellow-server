@@ -39,9 +39,20 @@ jobs:
         working-directory: deploy
         run: |
           cp .env.example .env
-          sed -i "s/^JWT_SECRET=$/JWT_SECRET=$(openssl rand -hex 32)/" .env
+          sed -i "s/^JWT_SECRET=$/JWT_SECRET=$(openssl rand -hex 32)/; s/^LIVEKIT_API_KEY=$/LIVEKIT_API_KEY=ci/; s/^LIVEKIT_API_SECRET=$/LIVEKIT_API_SECRET=$(openssl rand -hex 32)/" .env
           docker compose run --rm migrate
           docker compose up -d --wait api || { docker compose logs api; exit 1; }
+
+      - name: 배포 설정 그대로 LiveKit과 Agent를 띄워 통화방에 들어가는지 보기
+        working-directory: deploy
+        run: |
+          docker network create entrance
+          { grep '^LIVEKIT_API_' .env; echo 'ENTRANCE_NETWORK=entrance'; echo 'MEDIA_SUBNET=0.0.0.0/0'; } > livekit/.env
+          docker compose --project-directory livekit up -d
+          docker compose up -d --wait agent || { docker compose logs agent; exit 1; }
+          set -a && . ./.env
+          ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "wellow-server-dev_edge").IPAddress}}' wellow-livekit-livekit-1)
+          LIVEKIT_URL="ws://$ip:7880" pnpm --dir .. agent:check || { docker compose logs agent; exit 1; }
 
   # develop에 병합된 커밋만 이미지로 올립니다. 아래 deploy가 개발 서버에 알려 배포합니다(deploy/README.md).
   publish:
