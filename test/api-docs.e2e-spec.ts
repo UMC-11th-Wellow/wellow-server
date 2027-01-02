@@ -109,6 +109,12 @@ describe('API 문서', () => {
       message: { example: '로그인했어요.' },
     });
     expect(successOf('get /v1/app/status')).toMatchObject({ code: { enum: ['OK'] } });
+    expect(successOf('get /v1/routines/catalog')).toMatchObject({ code: { enum: ['OK'] } });
+    const routine = responseOf('post /v1/routines', 201)?.content?.['application/json'].schema.properties;
+    expect(routine).toMatchObject({
+      code: { enum: ['ROUTINE_CREATE_SUCCESS'] },
+      message: { example: '루틴을 만들었어요.' },
+    });
   });
 
   it('요청과 응답의 모든 값에 예시가 있어 그대로 보내 볼 수 있다', () => {
