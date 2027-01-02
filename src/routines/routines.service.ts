@@ -1,20 +1,107 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import { AppError } from '../common/errors.js';
 import { serviceDateOf } from '../common/service-date.js';
 import { DB } from '../db/db.module.js';
 import type { Db } from '../db/db.module.js';
-import { ROUTINE_CATEGORIES, routineCatalog, routineEvents, routines } from '../db/schema/routines.js';
+import { ROUTINE_CATEGORIES, routineCatalog, routineCheckins, routineEvents, routines } from '../db/schema/routines.js';
 import { users } from '../db/schema/users.js';
 import { MAX_ACTIVE_ROUTINES } from './routines.errors.js';
-import type { CreatedRoutine, CreateRoutine, RoutineCatalog } from './routines.schema.js';
+import type { CreatedRoutine, CreateRoutine, RoutineCatalog, RoutineList, RoutineListItem } from './routines.schema.js';
 import { isMedicationRoutineName, validateRoutineText } from './routines.text.js';
 
 type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0];
 
+function isScheduledOn(daysOfWeek: number, serviceDate: string): boolean {
+  const weekday = new Date(serviceDate).getUTCDay();
+  return (daysOfWeek & (1 << weekday)) !== 0;
+}
+
 @Injectable()
 export class RoutinesService {
   constructor(@Inject(DB) private readonly db: Db) {}
+
+  async list(userId: string, timezone: string, now: Date): Promise<RoutineList> {
+    const serviceDate = serviceDateOf(now, timezone);
+    const rows = await this.db
+      .select({
+        id: routines.id,
+        catalogCode: routines.catalogCode,
+        name: routines.name,
+        category: routines.category,
+        unit: routines.unit,
+        unitLabel: routines.unitLabel,
+        currentTarget: routines.currentTarget,
+        originalTarget: routines.originalTarget,
+        daysOfWeek: routines.daysOfWeek,
+        timeSlot: routines.timeSlot,
+        cue: routines.cue,
+        status: routines.status,
+        pausedUntilServiceDate: routines.pausedUntilServiceDate,
+        pendingEffectiveDate: routines.pendingEffectiveDate,
+        pendingDaysOfWeek: routines.pendingDaysOfWeek,
+        pendingTarget: routines.pendingTarget,
+        checkinStatus: routineCheckins.status,
+        isExtra: routineCheckins.isExtra,
+      })
+      .from(routines)
+      .leftJoin(
+        routineCheckins,
+        and(
+          eq(routineCheckins.userId, userId),
+          eq(routineCheckins.routineId, routines.id),
+          eq(routineCheckins.serviceDate, serviceDate),
+        ),
+      )
+      .where(and(eq(routines.userId, userId), inArray(routines.status, ['active', 'paused'])))
+      .orderBy(routines.createdAt, routines.id);
+
+    const todayItems: RoutineListItem[] = [];
+    const offItems: RoutineListItem[] = [];
+    let activeCount = 0;
+    let practicedCount = 0;
+    for (const row of rows) {
+      const { status, pendingEffectiveDate, pendingDaysOfWeek, pendingTarget, checkinStatus, isExtra, ...routine } =
+        row;
+      if (status === 'deleted') continue;
+      const isPendingEffective = pendingEffectiveDate !== null && pendingEffectiveDate <= serviceDate;
+      const daysOfWeek = (isPendingEffective ? pendingDaysOfWeek : null) ?? routine.daysOfWeek;
+      const currentTarget = (isPendingEffective ? pendingTarget : null) ?? routine.currentTarget;
+      const isScheduledToday = isScheduledOn(daysOfWeek, serviceDate);
+      const isPaused = status === 'paused';
+      const isToday = !isPaused && (isScheduledToday || isExtra === true);
+      const todayStatus = checkinStatus ?? (isToday ? 'planned' : null);
+      const item: RoutineListItem = {
+        ...routine,
+        status,
+        daysOfWeek,
+        currentTarget,
+        isScheduledToday,
+        todayGroup: isToday ? 'today' : 'off',
+        offReason: isPaused ? 'paused' : isToday ? null : 'not_scheduled',
+        todayStatus,
+        // TODO: 목표 조정 조회와 최근 14일 이어짐 집계를 구현할 때 각 값을 채웁니다.
+        activeAdjustmentLabel: null,
+        continuity14d: null,
+      };
+
+      if (!isPaused) activeCount++;
+      if (isToday) {
+        todayItems.push(item);
+        if (todayStatus === 'done' || todayStatus === 'partial') practicedCount++;
+      } else {
+        offItems.push(item);
+      }
+    }
+
+    return {
+      serviceDate,
+      activeCount,
+      maxActiveCount: MAX_ACTIVE_ROUTINES,
+      today: { totalCount: todayItems.length, practicedCount },
+      items: [...todayItems, ...offItems],
+    };
+  }
 
   async catalog(): Promise<RoutineCatalog> {
     const {
@@ -97,8 +184,7 @@ export class RoutinesService {
         } as const;
         await tx.insert(routineEvents).values({ ...event, userId, routineId: routine.id });
 
-        const weekday = new Date(serviceDate).getUTCDay();
-        const isScheduledToday = (daysOfWeek & (1 << weekday)) !== 0;
+        const isScheduledToday = isScheduledOn(daysOfWeek, serviceDate);
         return {
           id: routine.id,
           ...details,

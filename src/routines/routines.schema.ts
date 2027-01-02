@@ -7,6 +7,7 @@ import {
   TIME_SLOTS,
 } from '../db/schema/routines.js';
 import { CATALOG_EXAMPLE } from './routines.catalog-example.js';
+import { MAX_ACTIVE_ROUTINES } from './routines.errors.js';
 import { fitsRoutineText } from './routines.text.js';
 
 export const CatalogCodeSchema = z.string().min(1).max(64).meta({
@@ -105,7 +106,7 @@ const RoutineEventSchema = z.object({
   serviceDate: z.iso.date().describe('적용이 시작된 기준일'),
 });
 
-export const CreatedRoutineSchema = z.object({
+const RoutineSummarySchema = z.object({
   id: z.uuid().describe('루틴 ID'),
   catalogCode: CatalogCodeSchema.nullable().describe('추천 루틴 코드. 직접 입력한 루틴은 null'),
   name: z.string().meta({ description: '루틴 이름', example: '산책' }),
@@ -117,9 +118,12 @@ export const CreatedRoutineSchema = z.object({
   daysOfWeek: DaysOfWeekSchema,
   timeSlot: TimeSlotSchema,
   cue: CueSchema,
-  status: z.literal('active').describe('생성 직후 루틴은 활성 상태'),
   isScheduledToday: z.boolean().describe('현재 기준일이 반복 요일인지'),
   todayGroup: z.enum(['today', 'off']).describe('오늘 할 루틴인지'),
+});
+
+export const CreatedRoutineSchema = RoutineSummarySchema.extend({
+  status: z.literal('active').describe('생성 직후 루틴은 활성 상태'),
   offReason: z.literal('not_scheduled').nullable().describe('오늘이 반복 요일이 아니면 not_scheduled'),
   pausedUntilServiceDate: z.iso.date().nullable().describe('다시 시작할지 물을 기준일. 생성 직후에는 null'),
   todayStatus: CheckinStatusSchema.nullable().describe('당일 이행 상태. 오늘 안 하는 루틴은 null'),
@@ -135,3 +139,44 @@ export const CreatedRoutineSchema = z.object({
     .describe('최근 14일 이행 기록. 생성 직후에는 빈 목록'),
 });
 export type CreatedRoutine = z.infer<typeof CreatedRoutineSchema>;
+
+const RoutineListItemSchema = RoutineSummarySchema.extend({
+  status: z.enum(['active', 'paused']).describe('활성 또는 쉬는 상태'),
+  isScheduledToday: z.boolean().describe('오늘이 반복 요일인지. 반복 요일 밖의 오늘 하기는 false'),
+  offReason: z.enum(['not_scheduled', 'paused']).nullable().describe('오늘 안 하는 이유. 오늘 할 루틴은 null'),
+  pausedUntilServiceDate: z.iso.date().nullable().describe('쉬는 루틴을 다시 시작할지 물을 기준일'),
+  todayStatus: CheckinStatusSchema.nullable().describe(
+    '오늘의 이행 상태. 기록이 없으면 오늘 할 루틴은 planned, 그 외는 null',
+  ),
+  activeAdjustmentLabel: z.string().nullable().meta({
+    description: '적용 중인 목표 조정 안내 문구. 현재는 null',
+    example: null,
+  }),
+  continuity14d: z
+    .object({
+      daysSinceCreated: z.int().nonnegative().meta({ description: '루틴 생성일로부터 지난 일수', example: 6 }),
+      continuedDays: z.int().min(0).max(14).meta({ description: '최근 14일 중 이어 간 날 수', example: 3 }),
+      eligibleDays: z.int().min(0).max(14).meta({ description: '최근 14일 중 이어짐을 계산할 예정일 수', example: 4 }),
+    })
+    .nullable()
+    .meta({ description: '최근 14일 이어짐 현황. 현재는 null', example: null }),
+});
+
+export const RoutineListSchema = z.object({
+  serviceDate: z.iso.date().describe('사용자 시간대의 오전 4시를 기준으로 정한 날짜'),
+  activeCount: z.int().nonnegative().meta({ description: '쉬는 루틴을 제외한 활성 루틴 수', example: 4 }),
+  maxActiveCount: z.literal(MAX_ACTIVE_ROUTINES).describe('활성 루틴 최대 개수'),
+  today: z
+    .object({
+      totalCount: z.int().nonnegative().meta({ description: '오늘 할 루틴 수', example: 3 }),
+      practicedCount: z
+        .int()
+        .nonnegative()
+        .meta({ description: '오늘 할 루틴 중 완료 또는 조금 했어요인 수', example: 2 }),
+    })
+    .describe('오늘 진행 현황'),
+  items: z.array(RoutineListItemSchema).describe('오늘 할 루틴이 먼저 오며, 각 그룹 안에서는 생성 순서인 목록'),
+});
+
+export type RoutineListItem = z.infer<typeof RoutineListItemSchema>;
+export type RoutineList = z.infer<typeof RoutineListSchema>;
