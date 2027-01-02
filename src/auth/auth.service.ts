@@ -27,7 +27,7 @@ export class AuthService {
     const account = await this.verifier.verify(login);
     const { userId, isNewUser } = await this.findOrCreateUser(login.provider, account.providerUserId, now);
     const consents = await this.consents.validTypes(userId, now);
-    const user = await this.profiles.get(userId, consents);
+    const user = await this.profiles.get(userId, consents, now);
     const requiresConsents = missingRequired(consents).length > 0;
     const needsCallName = user.callName === null && user.onboardingCompletedAt === null;
 

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, gt } from 'drizzle-orm';
 import { AppError } from '../common/errors.js';
 import { DB } from '../db/db.module.js';
 import type { Db } from '../db/db.module.js';
@@ -14,7 +14,7 @@ import type { UserProfile } from './profile.schema.js';
 export class ProfileService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async get(userId: string, consents: ReadonlySet<ConsentType>): Promise<UserProfile> {
+  async get(userId: string, consents: ReadonlySet<ConsentType>, now: Date): Promise<UserProfile> {
     const [[user], [souvenir], [renewing]] = await Promise.all([
       this.db.select().from(users).where(eq(users.id, userId)),
       this.db.select({ count: count() }).from(souvenirs).where(eq(souvenirs.userId, userId)),
@@ -26,6 +26,7 @@ export class ProfileService {
             eq(subscriptions.userId, userId),
             eq(subscriptions.status, 'active'),
             eq(subscriptions.autoRenewEnabled, true),
+            gt(subscriptions.currentPeriodEndAt, now),
           ),
         )
         .orderBy(desc(subscriptions.currentPeriodEndAt))

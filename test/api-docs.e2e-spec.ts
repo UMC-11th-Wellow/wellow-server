@@ -194,6 +194,14 @@ describe('API 문서', () => {
     expect(codesOf('get /v1/me/consents', 401)).toEqual(['UNAUTHORIZED', 'AUTH_LOGGED_IN_ELSEWHERE']);
   });
 
+  it('내 정보 조회는 로그인해야 하고 필수 동의 전에 쓸 수 있다', () => {
+    expect(codesOf('get /v1/me', 401)).toEqual(['UNAUTHORIZED', 'AUTH_LOGGED_IN_ELSEWHERE']);
+    expect(codesOf('get /v1/me', 403)).toEqual(['ACCOUNT_DELETING']);
+    const success = responseOf('get /v1/me', 200)?.content?.['application/json'].schema.properties;
+    expect(success?.code).toMatchObject({ enum: ['OK'] });
+    expect(success?.result?.properties?.souvenirCount).toMatchObject({ minimum: 0 });
+  });
+
   it('점검 중에도 답하는 API에는 점검 오류가 나오지 않는다', () => {
     expect(codesOf('get /v1/health', 503)).toEqual(['SERVICE_UNAVAILABLE']);
   });

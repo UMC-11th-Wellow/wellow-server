@@ -10,6 +10,8 @@ export const RELATIONSHIP_STAGES = [
   { stage: 'best_friend', fromDays: 100 },
 ] as const;
 
+export const WeeklyGoalDaysSchema = z.number().int().min(3).max(5);
+
 export const UserProfileSchema = z.object({
   id: z.uuid().describe('사용자 ID'),
   callName: z
@@ -18,11 +20,17 @@ export const UserProfileSchema = z.object({
     .meta({ description: '웰리가 부르는 이름. 아직 정하지 않았으면 null', example: '웰리' }),
   tone: z.enum(TONES).describe('웰리의 말투. `gentle` 다정한, `friendly` 친근한, `strict` 엄격한'),
   timezone: z.string().meta({ description: '날짜와 통화 시간을 정하는 시간대', example: 'Asia/Seoul' }),
-  callMinute: z.number().int().meta({ description: '통화 시간. 자정부터 센 분(360~1440)', example: 1320 }),
-  weeklyGoalDays: z.number().int().meta({ description: '일주일에 회고할 목표 일수(3~5)', example: 5 }),
+  callMinute: z
+    .number()
+    .int()
+    .min(360)
+    .max(1440)
+    .multipleOf(10)
+    .meta({ description: '통화 시간. 자정부터 센 분(360~1440, 10분 단위)', example: 1320 }),
+  weeklyGoalDays: WeeklyGoalDaysSchema.meta({ description: '일주일에 회고할 목표 일수', example: 5 }),
   plan: z.enum(PLANS).describe('`free` 무료, `trial` 7일 체험, `plus` 플러스'),
   trialEndsServiceDate: z.iso.date().nullable().describe('7일 체험의 마지막 날. 체험한 적이 없으면 null'),
-  totalReflectedDays: z.number().int().meta({ description: '함께한 날', example: 7 }),
+  totalReflectedDays: z.number().int().nonnegative().meta({ description: '함께한 날', example: 7 }),
   relationshipStage: z
     .enum(RELATIONSHIP_STAGES.map(({ stage }) => stage))
     .describe(
@@ -32,8 +40,11 @@ export const UserProfileSchema = z.object({
   voiceConsentGranted: z.boolean().describe('음성 처리에 동의했는지'),
   memoryConsentGranted: z.boolean().describe('메모리 저장에 동의했는지'),
   calendarConsentGranted: z.boolean().describe('캘린더 읽기에 동의했는지'),
-  souvenirCount: z.number().int().meta({ description: '모은 기념품 수', example: 1 }),
-  nextBillingAt: z.iso.datetime().nullable().describe('다음 결제일. 해지 예정이거나 구독이 없으면 null'),
+  souvenirCount: z.number().int().nonnegative().meta({ description: '모은 기념품 수', example: 1 }),
+  nextBillingAt: z.iso
+    .datetime()
+    .nullable()
+    .describe('자동 갱신 중인 활성 구독의 다음 결제일. 해당 구독이 없거나 이미 주기가 끝났으면 null'),
 });
 
 export type UserProfile = z.infer<typeof UserProfileSchema>;
