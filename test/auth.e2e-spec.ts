@@ -86,6 +86,33 @@ describe('소셜 로그인', () => {
     expect((await login('name')).suggestedCallName).toBeNull();
   });
 
+  it.each([
+    ['NUL', '웰리\0'],
+    ['단독 서러게이트', '웰리\uD800'],
+  ])('저장할 수 없는 문자가 있는 소셜 이름으로도 온보딩을 건너뛸 수 있다 (%s)', async (label, suggestedName) => {
+    const { accessToken, suggestedCallName } = await login(`invalid-suggested-name-${label}`, { suggestedName });
+    expect(suggestedCallName).toBeNull();
+
+    const authorization = `Bearer ${accessToken}`;
+    const items = schema.REQUIRED_CONSENT_TYPES.map((consentType) => ({
+      consentType,
+      granted: true,
+      documentVersion: '2026-12-29-draft',
+    }));
+    await request(app.getHttpServer())
+      .put('/v1/me/consents')
+      .set('Authorization', authorization)
+      .send({ items })
+      .expect(200);
+
+    const { body } = await request(app.getHttpServer())
+      .patch('/v1/me')
+      .set('Authorization', authorization)
+      .send({ completeOnboarding: true })
+      .expect(200);
+    expect(body.result).toMatchObject({ callName: null, onboardingCompletedAt: expect.any(String) });
+  });
+
   it('필수 동의를 마친 뒤에도 이름을 정하거나 온보딩을 마칠 때까지 소셜 이름을 돌려준다', async () => {
     const { user } = await login('name-until');
     const documents = await db.select().from(schema.consentDocuments).where(eq(schema.consentDocuments.required, true));
