@@ -29,19 +29,19 @@ start_agent() {
   docker compose rm -f agent >>deploy.log 2>&1
   old=$(docker compose ps -aq agent)
   docker compose up -d --no-deps --no-recreate --scale agent=$(($(echo "$old" | grep -c .) + 1)) agent >>deploy.log 2>&1
-  new=$(docker compose ps -aq agent | grep -vxF "${old:-없음}")
+  new_agent=$(docker compose ps -aq agent | grep -vxF "${old:-없음}")
   i=0
-  while [ -n "$new" ] && [ $i -lt 60 ]; do
-    if [ "$(docker inspect -f '{{.State.Health.Status}}' "$new")" = healthy ]; then
+  while [ -n "$new_agent" ] && [ $i -lt 60 ]; do
+    if [ "$(docker inspect -f '{{.State.Health.Status}}' "$new_agent")" = healthy ]; then
       for id in $old; do docker kill -s TERM "$id" >/dev/null 2>&1 || docker rm -f "$id" >/dev/null; done
       return 0
     fi
     sleep 2
     i=$((i + 1))
   done
-  if [ -n "$new" ]; then
-    docker logs --tail 30 "$new" >>deploy.log 2>&1
-    docker rm -f "$new" >/dev/null
+  if [ -n "$new_agent" ]; then
+    docker logs --tail 30 "$new_agent" >>deploy.log 2>&1
+    docker rm -f "$new_agent" >/dev/null
   fi
   log "Agent가 정상으로 켜지지 않았습니다."
   return 1
