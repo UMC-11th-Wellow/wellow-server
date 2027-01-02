@@ -48,6 +48,8 @@ jobs:
           cp .env.example .env
           docker compose up -d --wait
           docker run -d --name agent --network host --env-file .env wellow-server-dev:current node dist/agent/main.js start
+          # LiveKit에 등록되기 전에 부르면 웰리가 오지 않습니다.
+          timeout 60 sh -c 'until curl -fsS http://127.0.0.1:8081; do sleep 1; done' || { docker logs agent; exit 1; }
           pnpm agent:check || { docker logs agent; exit 1; }
 
   # develop에 병합된 커밋만 이미지로 올립니다. 아래 deploy가 개발 서버에 알려 배포합니다(deploy/README.md).
