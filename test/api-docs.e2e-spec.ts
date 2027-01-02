@@ -215,7 +215,16 @@ describe('API 문서', () => {
     expect(success?.result?.properties).toMatchObject({
       serviceDate: { format: 'date' },
       today: { properties: { totalCount: { type: 'integer' }, practicedCount: { type: 'integer' } } },
-      items: { items: { properties: { todayGroup: { enum: ['today', 'off'] } } } },
+      items: {
+        items: {
+          required: expect.arrayContaining(['activeAdjustmentLabel', 'continuity14d']),
+          properties: {
+            todayGroup: { enum: ['today', 'off'] },
+            activeAdjustmentLabel: { nullable: true, example: null },
+            continuity14d: { nullable: true, example: null },
+          },
+        },
+      },
     });
   });
 

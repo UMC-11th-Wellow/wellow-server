@@ -479,6 +479,8 @@ describe('루틴', () => {
             offReason: null,
             pausedUntilServiceDate: null,
             todayStatus: 'planned',
+            activeAdjustmentLabel: null,
+            continuity14d: null,
           },
         ],
       });

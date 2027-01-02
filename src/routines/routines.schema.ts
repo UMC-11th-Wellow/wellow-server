@@ -148,9 +148,9 @@ const RoutineListItemSchema = RoutineSummarySchema.extend({
   todayStatus: CheckinStatusSchema.nullable().describe(
     '오늘의 이행 상태. 기록이 없으면 오늘 할 루틴은 planned, 그 외는 null',
   ),
-  activeAdjustmentLabel: z.string().nullable().optional().meta({
-    description: '적용 중인 목표 조정 안내 문구',
-    example: '이번 주만 줄임',
+  activeAdjustmentLabel: z.string().nullable().meta({
+    description: '적용 중인 목표 조정 안내 문구. 현재는 null',
+    example: null,
   }),
   continuity14d: z
     .object({
@@ -158,8 +158,8 @@ const RoutineListItemSchema = RoutineSummarySchema.extend({
       continuedDays: z.int().min(0).max(14).meta({ description: '최근 14일 중 이어 간 날 수', example: 3 }),
       eligibleDays: z.int().min(0).max(14).meta({ description: '최근 14일 중 이어짐을 계산할 예정일 수', example: 4 }),
     })
-    .optional()
-    .describe('최근 14일 이어짐 현황'),
+    .nullable()
+    .meta({ description: '최근 14일 이어짐 현황. 현재는 null', example: null }),
 });
 
 export const RoutineListSchema = z.object({

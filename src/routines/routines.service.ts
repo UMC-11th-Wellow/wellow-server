@@ -80,6 +80,9 @@ export class RoutinesService {
         todayGroup: isToday ? 'today' : 'off',
         offReason: isPaused ? 'paused' : isToday ? null : 'not_scheduled',
         todayStatus,
+        // TODO: 목표 조정 조회와 최근 14일 이어짐 집계를 구현할 때 각 값을 채웁니다.
+        activeAdjustmentLabel: null,
+        continuity14d: null,
       };
 
       if (!isPaused) activeCount++;
