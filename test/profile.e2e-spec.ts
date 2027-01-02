@@ -206,7 +206,7 @@ describe('내 정보', () => {
         weeklyGoalDays: 3,
       };
 
-      const { body } = await patch(mine, settings).expect(200);
+      const { body } = await patch(mine, { ...settings, callName: `  ${settings.callName}\n` }).expect(200);
       expect(body).toMatchObject({ isSuccess: true, code: 'OK', result: { id: mine.id, ...settings } });
       expect((await get(mine).expect(200)).body).toEqual(body);
       const { body: changed } = await patch(mine, { callName: null, callMinute: 360, timezone: 'UTC' }).expect(200);
@@ -218,6 +218,9 @@ describe('내 정보', () => {
       const user = await joinWithConsent();
       const before = (await get(user).expect(200)).body;
       const invalid = [
+        { callName: '' },
+        { callName: '   ' },
+        { callName: '\n\t' },
         { callName: '가'.repeat(11) },
         { callName: '👨‍👩‍👧‍👦👨‍👩‍👧‍👦' },
         { callName: '웰리\0' },

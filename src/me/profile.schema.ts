@@ -49,12 +49,14 @@ export const UpdateProfileSchema = UserProfileSchema.pick({ tone: true, callMinu
   .extend({
     callName: z
       .string()
+      .trim()
+      .min(1, '이름을 입력해 주세요.')
       .refine((name) => !/\p{Surrogate}/u.test(name) && !name.includes('\0'), '이름에 저장할 수 없는 문자가 있어요.')
       .refine((name) => Array.from(name).length <= 10, '이름은 유니코드 코드 포인트 기준으로 10자 이하여야 해요.')
-      .meta({ maxLength: 10 })
       .nullable()
       .meta({
-        description: '웰리가 부르는 이름. 유니코드 코드 포인트 기준으로 10자까지 받으며, null이면 비웁니다.',
+        description:
+          '웰리가 부르는 이름. 앞뒤 공백을 뺀 뒤 유니코드 코드 포인트 기준으로 1~10자이며, null이면 비웁니다.',
         example: '웰리',
       }),
     timezone: z.string().max(64).refine(isSupportedTimezone, '올바른 IANA 시간대를 보내 주세요.').meta({
